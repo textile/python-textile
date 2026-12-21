@@ -1,6 +1,12 @@
 
 h1. Textile Changelog
 
+h2. Version 4.0.6
+* Security Fixes:
+** Fix ReDoS in inline span parsing ("GHSA-w37v-x74v-wfx8":https://github.com/textile/python-textile/security/advisories/GHSA-w37v-x74v-wfx8, also reported in public issue "#92":https://github.com/textile/python-textile/issues/92)
+** Fix catastrophic exponential ReDoS in block attribute parsing ("GHSA-6wqr-ccxj-mm2p":https://github.com/textile/python-textile/security/advisories/GHSA-6wqr-ccxj-mm2p)
+** Fix quadratic ReDoS in 3+ uppercase glyph replacer ("GHSA-c3jg-qr47-pp4g":https://github.com/textile/python-textile/security/advisories/GHSA-c3jg-qr47-pp4g)
+
 h2. Version 4.0.5
 * Security Fixes:
 ** Fix attribute-value breakout XSS vulnerabilities in restricted mode ("GHSA-892m-5p8f-3g3g":https://github.com/textile/python-textile/security/advisories/GHSA-892m-5p8f-3g3g)
