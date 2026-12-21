@@ -126,7 +126,7 @@ def make_glyph_replacers(html_type, uid, glyph_defs):
         # 3+ uppercase
         (re.compile(
             r'({space}|^|[>(;-])([{abr}]{{3,}})([{nab}]*)'
-            '(?={space}|{pnct}|<|$)(?=[^">]*?(<|$))'
+            '(?={space}|{pnct}|<|$)(?=[^<>"]*(?:<|$))'
             .format(space=regex_snippets['space'],
                     abr=regex_snippets['abr'],
                     nab=regex_snippets['nab'],
@@ -1068,7 +1068,7 @@ class Textile(object):
                     (?P<atts>{cls})
                     (?!{tag})
                     (?::(?P<cite>\S+[^{tag}]{space}))?
-                    (?P<content>[^{space}{tag}]+|\S.*?[^\s{tag}\n])
+                    (?P<content>[^{space}{tag}]+|\S[^{tag}\n]*?[^\s{tag}\n])
                     (?P<end>[{pnct}]*)
                     {tag}
                     (?P<tail>$|[\[\]}}<]|(?=[{pnct}]{{1,2}}[^0-9]|\s|\)))

@@ -431,3 +431,36 @@ ESCAPED "good" test'''
     t = textile.Textile()
     result = t.parse(test)
     assert result == expect
+
+
+def test_github_issue_92():
+    """Quadratic-time denial of service (ReDoS) in inline emphasis parsing - Textile.span()"""
+    import time
+    s = "a *b " * 8000
+    t0 = time.perf_counter()
+    result = textile.textile(s)
+    dt = time.perf_counter() - t0
+    assert dt < 0.5
+    assert result.startswith('\t<p>a *b ')
+
+
+def test_ghsa_6wqr_ccxj_mm2p():
+    """Catastrophic (exponential) ReDoS in block-attribute parsing (GHSA-6wqr-ccxj-mm2p)"""
+    import time
+    s = "p" + "(" * 30
+    t0 = time.perf_counter()
+    result = textile.textile(s)
+    dt = time.perf_counter() - t0
+    assert dt < 0.5
+    assert result == '\t<p>p((((((((((((((((((((((((((((((</p>'
+
+
+def test_ghsa_c3jg_qr47_pp4g():
+    """Quadratic rendering time in 3+ uppercase glyph replacer (GHSA-c3jg-qr47-pp4g)"""
+    import time
+    s = "ABCD " * 4000
+    t0 = time.perf_counter()
+    result = textile.textile_restricted(s)
+    dt = time.perf_counter() - t0
+    assert dt < 1.0
+    assert '<span class="caps">' in result

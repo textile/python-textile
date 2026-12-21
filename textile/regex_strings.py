@@ -33,7 +33,7 @@ except ImportError:
         'char': r'\S',
     }
 
-halign_re_s = r'(?:\<(?!>)|(?<!<)\>|\<\>|\=|[()]+(?! ))'
+halign_re_s = r'(?:\<(?!>)|(?<!<)\>|\<\>|\=|[()](?! ))'
 valign_re_s = r'[\-^~]'
 class_re_s = r'(?:\([^)\n]+\))'       # Don't allow classes/ids,
 language_re_s = r'(?:\[[^\]\n]+\])'   # languages,
