@@ -17,9 +17,6 @@ classifiers = [
     'Programming Language :: Python',
     'Programming Language :: Python :: 3',
     'Programming Language :: Python :: 3 :: Only',
-    'Programming Language :: Python :: 3.8',
-    'Programming Language :: Python :: 3.9',
-    'Programming Language :: Python :: 3.10',
     'Programming Language :: Python :: 3.11',
     'Programming Language :: Python :: 3.12',
     'Programming Language :: Python :: 3.13',
@@ -32,7 +29,7 @@ dependencies = [
     'nh3',
     'regex>1.0; implementation_name != "pypy"',
 ]
-requires-python = '>=3.8'
+requires-python = '>=3.11'
 keywords = ['textile', 'text', 'html markup']
 # Use the following command to generate a README.txt which is compatible with
 # pypi's readme rendering:
@@ -40,7 +37,7 @@ keywords = ['textile', 'text', 'html markup']
 readme = {file = 'README.txt', content-type = 'text/markdown'}
 
 [project.optional-dependencies]
-develop = ['pytest', 'pytest-cov']
+develop = ['pytest', 'pytest-cov', 'ruff']
 imagesize = ['Pillow>=3.0.0',]
 
 [project.urls]
@@ -53,3 +50,24 @@ pytextile = "textile.__main__:main"
 
 [tool.setuptools.dynamic]
 version = {attr = "textile.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["textile*"]
+
+[tool.ruff]
+target-version = "py311"
+exclude = ["build", "dist", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# Legacy 4.x modules scheduled for replacement in the 5.0 rewrite
+"textile/core.py" = ["I", "UP", "B"]
+"textile/regex_strings.py" = ["I", "UP", "B"]
+"textile/textilefactory.py" = ["I", "UP", "B"]
+"textile/utils.py" = ["I", "UP", "B"]
+"textile/__main__.py" = ["I", "UP", "B"]
+"textile/objects/*.py" = ["I", "UP", "B"]
+"tests/*.py" = ["I", "UP", "B"]
