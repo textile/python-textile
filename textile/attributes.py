@@ -25,10 +25,11 @@ _LANG_RESTRICTED_RE = re.compile(r'^[a-zA-Z]{2}(?:[-_][a-zA-Z]{2})?$')
 def parse_block_attributes(
     raw_atts: str,
     *,
+    element: str | None = None,
     restricted: bool = False,
     include_id: bool = True,
 ) -> dict[str, str]:
-    """Parse Textile attributes (alignment, padding, class/id, style, lang).
+    """Parse Textile attributes (alignment, padding, class/id, style, lang, table spans).
 
     Scans the attribute string in a single linear pass to guarantee O(n) runtime.
     In restricted mode, user-supplied inline CSS ``{...}`` is dropped and ``[lang]``
@@ -41,6 +42,10 @@ def parse_block_attributes(
     css_class = ''
     elem_id = ''
     lang = ''
+    colspan = ''
+    rowspan = ''
+    span = ''
+    width = ''
     pad_left = 0
     pad_right = 0
     halign = ''
@@ -95,6 +100,36 @@ def parse_block_attributes(
             i += 1
             continue
 
+        if ch == '\\' and element in ('td', 'th', 'col'):
+            j = i + 1
+            while j < n and raw_atts[j].isdigit():
+                j += 1
+            if j > i + 1:
+                digits = raw_atts[i + 1 : j]
+                if element == 'col':
+                    span = digits
+                else:
+                    colspan = digits
+                i = j
+                continue
+
+        if ch == '/' and element in ('td', 'th'):
+            j = i + 1
+            while j < n and raw_atts[j].isdigit():
+                j += 1
+            if j > i + 1:
+                rowspan = raw_atts[i + 1 : j]
+                i = j
+                continue
+
+        if ch.isdigit() and element == 'col':
+            j = i
+            while j < n and raw_atts[j].isdigit():
+                j += 1
+            width = raw_atts[i:j]
+            i = j
+            continue
+
         if raw_atts[i : i + 2] == '<>':
             halign = _HALIGN_MAP['<>']
             i += 2
@@ -130,4 +165,12 @@ def parse_block_attributes(
         result['id'] = elem_id
     if lang:
         result['lang'] = lang
+    if colspan:
+        result['colspan'] = colspan
+    if rowspan:
+        result['rowspan'] = rowspan
+    if span:
+        result['span'] = span
+    if width:
+        result['width'] = width
     return result

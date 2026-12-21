@@ -18,6 +18,8 @@ from textile.inline import (
     UNRESTRICTED_URL_SCHEMES,
     InlineParser,
 )
+from textile.lists import is_list_block, parse_list_block
+from textile.tables import is_table_block, parse_table_block
 
 FULL_BLOCK_TAGS: tuple[str, ...] = (
     'p',
@@ -145,6 +147,7 @@ class TextileParser:
 
         nodes: list[Node] = []
         active_ext: _ActiveExtendedBlock | None = None
+        ol_starts: dict[int, int] = {}
 
         for chunk in raw_blocks:
             match = block_re.match(chunk)
@@ -173,6 +176,19 @@ class TextileParser:
                         nodes.append(node)
             elif active_ext is not None:
                 active_ext.chunks.append(chunk)
+            elif not self.lite and is_table_block(chunk):
+                nodes.append(
+                    parse_table_block(chunk, self.parse_inline, restricted=self.restricted)
+                )
+            elif not self.lite and is_list_block(chunk):
+                nodes.extend(
+                    parse_list_block(
+                        chunk,
+                        self.parse_inline,
+                        restricted=self.restricted,
+                        ol_starts=ol_starts,
+                    )
+                )
             elif chunk.startswith(' '):
                 if self.restricted:
                     nodes.append(TextNode(chunk))
