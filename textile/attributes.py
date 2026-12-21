@@ -140,7 +140,7 @@ def parse_block_attributes(
             i += 1
             continue
 
-        if ch in _VALIGN_MAP:
+        if ch in _VALIGN_MAP and element in ('td', 'th', 'tr'):
             valign = _VALIGN_MAP[ch]
             i += 1
             continue

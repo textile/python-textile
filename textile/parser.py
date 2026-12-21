@@ -22,6 +22,13 @@ from textile.inline import (
     InlineParser,
 )
 from textile.lists import is_list_block, parse_list_block
+from textile.notes import (
+    NoteListSpec,
+    NoteRegistry,
+    match_note_def,
+    match_notelist,
+    resolve_notes_in_ast,
+)
 from textile.tables import is_table_block, parse_table_block
 
 FULL_BLOCK_TAGS: tuple[str, ...] = (
@@ -37,6 +44,7 @@ FULL_BLOCK_TAGS: tuple[str, ...] = (
     'pre',
     'notextile',
     '###',
+    r'fn\d+',
 )
 
 LITE_BLOCK_TAGS: tuple[str, ...] = ('bq', 'bc')
@@ -48,7 +56,7 @@ _ATTR_BLOCK = r'(?:\([^)\n]+\)|\[[^\]\n]+\]|\{[^}\n]+\})'
 
 
 def _compile_block_re(tags: tuple[str, ...]) -> re.Pattern[str]:
-    tag_alt = '|'.join(re.escape(t) for t in tags)
+    tag_alt = '|'.join(t if t == r'fn\d+' else re.escape(t) for t in tags)
     return re.compile(
         rf'^(?P<tag>{tag_alt})'
         rf'(?P<atts>(?:{_ALIGN_TOKEN}|{_ATTR_BLOCK})*)'
@@ -101,6 +109,7 @@ class TextileParser:
         html_type: HTMLType = 'xhtml',
         rel: str = '',
         max_span_depth: int = 5,
+        link_prefix: str = '',
         glyph_definitions: Mapping[str, str] | None = None,
     ) -> None:
         self.restricted = restricted
@@ -109,6 +118,7 @@ class TextileParser:
         self.html_type = html_type
         self.rel = rel
         self.max_span_depth = max_span_depth
+        self.link_prefix = link_prefix
         self.url_refs: dict[str, str] = {}
         self.renderer = HTMLRenderer(html_type=html_type)
         self.inline_parser = InlineParser(
@@ -156,12 +166,14 @@ class TextileParser:
         nodes: list[Node] = []
         active_ext: _ActiveExtendedBlock | None = None
         ol_starts: dict[int, int] = {}
+        registry = NoteRegistry(link_prefix=self.link_prefix)
+        notelist_placeholders: dict[int, NoteListSpec] = {}
 
         for chunk in raw_blocks:
             match = block_re.match(chunk)
             if match:
                 if active_ext is not None:
-                    nodes.extend(self._finalize_extended(active_ext))
+                    nodes.extend(self._finalize_extended(active_ext, registry))
                     active_ext = None
 
                 tag = match.group('tag')
@@ -179,11 +191,35 @@ class TextileParser:
                         chunks=[content],
                     )
                 else:
-                    node = self._build_block(tag, attributes, cite, content)
+                    node = self._build_block(
+                        tag,
+                        attributes,
+                        cite,
+                        content,
+                        raw_atts=raw_atts,
+                        registry=registry,
+                    )
                     if node is not None:
                         nodes.append(node)
             elif active_ext is not None:
                 active_ext.chunks.append(chunk)
+            elif not self.lite and (note_def := match_note_def(chunk)) is not None:
+                note_attrs = parse_block_attributes(
+                    note_def.group('att') or '',
+                    restricted=self.restricted,
+                )
+                registry.register_note_def(
+                    note_def.group('label'),
+                    link_mode=note_def.group('link') or '',
+                    attrs=note_attrs,
+                    content=self.parse_inline(note_def.group('content')),
+                )
+            elif not self.lite and (
+                notelist_spec := match_notelist(chunk, restricted=self.restricted)
+            ) is not None:
+                placeholder = Element(tag='notelist')
+                notelist_placeholders[id(placeholder)] = notelist_spec
+                nodes.append(placeholder)
             elif not self.lite and is_table_block(chunk):
                 nodes.append(
                     parse_table_block(chunk, self.parse_inline, restricted=self.restricted)
@@ -211,9 +247,15 @@ class TextileParser:
                 )
 
         if active_ext is not None:
-            nodes.extend(self._finalize_extended(active_ext))
+            nodes.extend(self._finalize_extended(active_ext, registry))
 
         doc = Document(children=nodes)
+        doc = resolve_notes_in_ast(
+            doc,
+            registry,
+            notelist_placeholders,
+            restricted=self.restricted,
+        )
         transformed = self.glyph_transformer.transform(doc)
         assert isinstance(transformed, Document)
         return transformed
@@ -232,7 +274,18 @@ class TextileParser:
         attributes: dict[str, str],
         cite: str,
         content: str,
+        *,
+        raw_atts: str = '',
+        registry: NoteRegistry | None = None,
     ) -> Node | None:
+        if tag.startswith('fn') and registry is not None:
+            return registry.build_footnote_block(
+                tag[2:],
+                raw_atts,
+                self.parse_inline(content),
+                restricted=self.restricted,
+            )
+
         match tag:
             case '###':
                 return None
@@ -291,7 +344,11 @@ class TextileParser:
                     children=self.parse_inline(content),
                 )
 
-    def _finalize_extended(self, active: _ActiveExtendedBlock) -> list[Node]:
+    def _finalize_extended(
+        self,
+        active: _ActiveExtendedBlock,
+        registry: NoteRegistry,
+    ) -> list[Node]:
         match active.tag:
             case '###':
                 return []
@@ -302,7 +359,13 @@ class TextileParser:
 
             case 'pre' | 'bc':
                 joined = '\n\n'.join(active.chunks)
-                node = self._build_block(active.tag, active.attributes, active.cite, joined)
+                node = self._build_block(
+                    active.tag,
+                    active.attributes,
+                    active.cite,
+                    joined,
+                    registry=registry,
+                )
                 assert node is not None
                 return [node]
 

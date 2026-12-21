@@ -165,14 +165,16 @@ def test_parse_block_attributes_comprehensive():
     assert parse_block_attributes('(a:b)') == {}
     assert parse_block_attributes('(#bad!id)') == {}
 
-    assert parse_block_attributes('((=^') == {
+    assert parse_block_attributes('((=^', element='td') == {
         'style': 'vertical-align:top; padding-left:2em; text-align:center;'
     }
     assert parse_block_attributes('))=') == {
         'style': 'padding-right:2em; text-align:center;'
     }
     assert parse_block_attributes('<>') == {'style': 'text-align:justify;'}
-    assert parse_block_attributes('~>') == {'style': 'vertical-align:bottom; text-align:right;'}
+    assert parse_block_attributes('~>', element='td') == {
+        'style': 'vertical-align:bottom; text-align:right;'
+    }
 
     # Unclosed delimiters and ignored characters do not crash or loop
     assert parse_block_attributes('{unclosed') == {}
