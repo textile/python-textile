@@ -464,6 +464,3 @@ def test_ghsa_c3jg_qr47_pp4g():
     dt = time.perf_counter() - t0
     assert dt < 1.0
     assert '<span class="caps">' in result
-
-
-

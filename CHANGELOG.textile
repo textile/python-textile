@@ -2,6 +2,7 @@
 h1. Textile Changelog
 
 h2. Version 4.0.6
+* Update supported python versions to include 3.15.
 * Security Fixes:
 ** Fix ReDoS in inline span parsing ("GHSA-w37v-x74v-wfx8":https://github.com/textile/python-textile/security/advisories/GHSA-w37v-x74v-wfx8, also reported in public issue "#92":https://github.com/textile/python-textile/issues/92)
 ** Fix catastrophic exponential ReDoS in block attribute parsing ("GHSA-6wqr-ccxj-mm2p":https://github.com/textile/python-textile/security/advisories/GHSA-6wqr-ccxj-mm2p)
