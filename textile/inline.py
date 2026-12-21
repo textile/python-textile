@@ -5,6 +5,7 @@ from urllib.parse import quote, unquote, urlparse, urlsplit, urlunsplit
 
 from textile.ast import Element, Node, RawHTMLNode, TextNode, escape_text
 from textile.attributes import parse_block_attributes
+from textile.utils import getimagesize
 
 RESTRICTED_URL_SCHEMES: frozenset[str] = frozenset({'http', 'https', 'ftp', 'mailto'})
 UNRESTRICTED_URL_SCHEMES: frozenset[str] = RESTRICTED_URL_SCHEMES | frozenset({
@@ -33,6 +34,8 @@ _PUNCT_CHARS: frozenset[str] = frozenset('.,"\'?!;:‹›«»„“”‚‘’'
 _PRE_BOUNDARY_CHARS: frozenset[str] = _PUNCT_CHARS | frozenset(' \t\n\r>([{')
 _TAIL_BOUNDARY_CHARS: frozenset[str] = _PUNCT_CHARS | frozenset(' \t\n\r<)]}')
 _URL_TRAILING_PUNCT: frozenset[str] = frozenset('.,;:!?\'")]')
+_CLOSING_HTML_TAG_SUFFIX_RE = re.compile(r'^(?P<url>.*)(?P<tag></[a-zA-Z]+)$')
+_IPV6_HOST_RE = re.compile(r'^[a-zA-Z][a-zA-Z0-9+.-]*://(?:[^@/\s]+@)?\[[0-9a-fA-F:.]+\]$')
 
 _IMAGE_ALIGN_MAP: dict[str, str] = {
     '<': 'left',
@@ -110,9 +113,50 @@ def _strip_url_trailing_punct(url: str) -> tuple[str, str]:
     while url and url[-1] in _URL_TRAILING_PUNCT:
         if url[-1] == ')' and url.count('(') >= url.count(')'):
             break
+        if url[-1] == ']' and url.count('[') >= url.count(']'):
+            break
         trailing = url[-1] + trailing
         url = url[:-1]
     return url, trailing
+
+
+def _clean_unbracketed_url(raw_token: str) -> tuple[str, str, int]:
+    """Extract ``(clean_url, suffix_html, consumed_len)`` from an unbracketed URL token.
+
+    Aligns bracket popping and trailing ``>`` / closing-tag behavior with upstream php-textile.
+    """
+    url = raw_token
+    trailing_len = 0
+    suffix_html = ''
+
+    # Handle trailing `>` or `</tag>` at end of URL token
+    if url.endswith('>'):
+        inner = url[:-1]
+        tag_match = _CLOSING_HTML_TAG_SUFFIX_RE.match(inner)
+        if tag_match:
+            url = tag_match.group('url')
+            suffix_html = f"{tag_match.group('tag')}>"
+        else:
+            url = inner
+
+    # Pop trailing after `]` unless `]` is followed by `=` or is inside an IPv6 literal
+    if ']' in url:
+        rbracket = url.rfind(']')
+        after = url[rbracket + 1 :]
+        before_incl = url[: rbracket + 1]
+        if _IPV6_HOST_RE.match(before_incl):
+            if after:
+                trailing_len += len(after)
+                url = before_incl
+        elif not after.startswith('='):
+            trailing_len += len(after)
+            url = url[:rbracket]
+            return url, suffix_html, len(raw_token) - trailing_len
+
+    url, punct = _strip_url_trailing_punct(url)
+    trailing_len += len(punct)
+    consumed = len(raw_token) - trailing_len
+    return url, suffix_html, consumed
 
 
 def _consume_inline_attrs(text: str, pos: int, *, restricted: bool) -> tuple[dict[str, str], int]:
@@ -131,11 +175,15 @@ class InlineParser:
         self,
         *,
         restricted: bool = False,
+        noimage: bool = False,
+        get_sizes: bool = False,
         rel: str = '',
         max_span_depth: int = 5,
         url_refs: dict[str, str] | None = None,
     ) -> None:
         self.restricted = restricted
+        self.noimage = noimage
+        self.get_sizes = get_sizes
         self.rel = rel
         self.max_span_depth = max_span_depth
         self.url_refs: dict[str, str] = url_refs if url_refs is not None else {}
@@ -226,17 +274,31 @@ class InlineParser:
                     continue
                 dead.add(('code', False))
 
-            # 3. Bracketed link ["text":url] or bracketed span [*text*]
+            # 3. Bracketed link ["text":url], bracketed image [!url!], or bracketed span [*text*]
             if ch == '[':
                 if text[i + 1 : i + 2] == '"' and ('link', True) not in dead:
                     parsed = self._try_link(text, i + 1, bracketed=True, depth=depth)
+                    if parsed is not None:
+                        link_nodes, next_i = parsed
+                        flush()
+                        nodes.extend(link_nodes)
+                        i = next_i
+                        continue
+                    dead.add(('link', True))
+
+                if (
+                    not self.noimage
+                    and text[i + 1 : i + 2] == '!'
+                    and ('image', True) not in dead
+                ):
+                    parsed = self._try_image(text, i + 1, bracketed=True)
                     if parsed is not None:
                         node, next_i = parsed
                         flush()
                         nodes.append(node)
                         i = next_i
                         continue
-                    dead.add(('link', True))
+                    dead.add(('image', True))
 
                 if depth < self.max_span_depth:
                     parsed_span = self._try_span(text, i + 1, bracketed=True, depth=depth, dead=dead)
@@ -251,17 +313,22 @@ class InlineParser:
             if ch == '"' and ('link', False) not in dead and self._is_open_boundary(text, i):
                 parsed = self._try_link(text, i, bracketed=False, depth=depth)
                 if parsed is not None:
-                    node, next_i = parsed
+                    link_nodes, next_i = parsed
                     flush()
-                    nodes.append(node)
+                    nodes.extend(link_nodes)
                     i = next_i
                     continue
                 if '":' not in text[i + 1 :]:
                     dead.add(('link', False))
 
             # 5. Image: !url(alt)! or !url!:href
-            if ch == '!' and ('image', False) not in dead and self._is_open_boundary(text, i):
-                parsed = self._try_image(text, i)
+            if (
+                not self.noimage
+                and ch == '!'
+                and ('image', False) not in dead
+                and self._is_open_boundary(text, i)
+            ):
+                parsed = self._try_image(text, i, bracketed=False)
                 if parsed is not None:
                     node, next_i = parsed
                     flush()
@@ -313,15 +380,23 @@ class InlineParser:
         *,
         bracketed: bool,
         depth: int,
-    ) -> tuple[Element, int] | None:
+    ) -> tuple[list[Node], int] | None:
         attrs, label_start = _consume_inline_attrs(text, quote_pos + 1, restricted=self.restricted)
-        close_marker = text.find('"', label_start)
-        if (
-            close_marker == -1
-            or close_marker == label_start
-            or text[close_marker + 1 : close_marker + 2] != ':'
-        ):
-            return None
+        # Support quoted text inside link labels (e.g. `""quoted text"":url`)
+        if text[label_start : label_start + 1] == '"':
+            nested_close = text.find('"":', label_start + 1)
+            if nested_close != -1:
+                close_marker = nested_close + 1
+            else:
+                return None
+        else:
+            close_marker = text.find('"', label_start)
+            if (
+                close_marker == -1
+                or close_marker == label_start
+                or text[close_marker + 1 : close_marker + 2] != ':'
+            ):
+                return None
 
         label = text[label_start:close_marker]
         url_start = close_marker + 2
@@ -335,6 +410,7 @@ class InlineParser:
                 title = candidate_title
                 label = label[:open_paren].rstrip()
 
+        suffix_html = ''
         if bracketed:
             close_bracket = text.find(']', url_start)
             if close_bracket == -1 or close_bracket == url_start:
@@ -345,10 +421,10 @@ class InlineParser:
             url_match = _URL_RE.match(text, url_start)
             if not url_match:
                 return None
-            raw_url, trailing = _strip_url_trailing_punct(url_match.group(0))
+            raw_url, suffix_html, consumed = _clean_unbracketed_url(url_match.group(0))
             if not raw_url:
                 return None
-            next_pos = url_match.end() - len(trailing)
+            next_pos = url_start + consumed
 
         is_ref = raw_url in self.url_refs
         resolved_url = self.url_refs.get(raw_url, raw_url)
@@ -367,9 +443,17 @@ class InlineParser:
             children: list[Node] = [TextNode(human_readable_url(resolved_url))]
         else:
             children = self._parse_segment(label, depth=depth + 1)
-        return Element(tag='a', attributes=link_attrs, children=children), next_pos
 
-    def _try_image(self, text: str, pos: int) -> tuple[Element, int] | None:
+        out_nodes: list[Node] = [Element(tag='a', attributes=link_attrs, children=children)]
+        if suffix_html:
+            out_nodes.append(
+                RawHTMLNode(escape_text(suffix_html))
+                if self.restricted
+                else RawHTMLNode(suffix_html)
+            )
+        return out_nodes, next_pos
+
+    def _try_image(self, text: str, pos: int, *, bracketed: bool = False) -> tuple[Element, int] | None:
         close = text.find('!', pos + 1)
         if close == -1 or close == pos + 1:
             return None
@@ -404,24 +488,47 @@ class InlineParser:
         img_attrs['src'] = src
         if alt:
             img_attrs['title'] = alt
+        if self.get_sizes:
+            size = getimagesize(src)
+            if size:
+                img_attrs['width'] = str(size[0])
+                img_attrs['height'] = str(size[1])
 
         img_node = Element(tag='img', attributes=img_attrs)
         next_pos = close + 1
 
         # Optional image link suffix: !img.png!:https://example.com
         if text[next_pos : next_pos + 1] == ':':
+            if bracketed:
+                end_bracket = text.find(']', next_pos + 1)
+                if end_bracket == -1:
+                    return None
+                raw_href = text[next_pos + 1 : end_bracket]
+                href = self.url_refs.get(raw_href, raw_href)
+                if raw_href and is_safe_url(href, restricted=self.restricted):
+                    link_attrs: dict[str, str] = {'href': href}
+                    if self.rel:
+                        link_attrs['rel'] = self.rel
+                    return Element(tag='a', attributes=link_attrs, children=[img_node]), end_bracket + 1
+                return None
+
             url_match = _URL_RE.match(text, next_pos + 1)
             if url_match:
                 raw_href, trailing = _strip_url_trailing_punct(url_match.group(0))
                 href = self.url_refs.get(raw_href, raw_href)
                 if raw_href and is_safe_url(href, restricted=self.restricted):
-                    link_attrs: dict[str, str] = {'href': href}
+                    link_attrs = {'href': href}
                     if self.rel:
                         link_attrs['rel'] = self.rel
                     return (
                         Element(tag='a', attributes=link_attrs, children=[img_node]),
                         url_match.end() - len(trailing),
                     )
+
+        if bracketed:
+            if text[next_pos : next_pos + 1] != ']':
+                return None
+            return img_node, next_pos + 1
 
         return img_node, next_pos
 

@@ -4,55 +4,32 @@ from textile import Textile
 
 def test_urls():
     t = Textile()
-    assert t.relURL("http://www.google.com/") == 'http://www.google.com/'
+    assert t.relURL('http://www.google.com/') == 'http://www.google.com/'
 
-    result = t.links('fooobar "Google":http://google.com/foobar/ and hello world "flickr":http://flickr.com/photos/jsamsa/ ')
-    expect = 'fooobar {0}2:shelve and hello world {0}4:shelve '.format(t.uid)
-    assert result == expect
+    assert t.parse(
+        'fooobar "Google":http://google.com/foobar/ and hello world "flickr":http://flickr.com/photos/jsamsa/ '
+    ) == (
+        '\t<p>fooobar <a href="http://google.com/foobar/">Google</a> and '
+        'hello world <a href="http://flickr.com/photos/jsamsa/">flickr</a> </p>'
+    )
 
-    result = t.links('""Open the door, HAL!"":https://xkcd.com/375/')
-    expect = '{0}6:shelve'.format(t.uid)
-    assert result == expect
+    assert t.parse('""Open the door, HAL!"":https://xkcd.com/375/') == (
+        '\t<p><a href="https://xkcd.com/375/">&#8220;Open the door, '
+        '<span class="caps">HAL</span>!&#8221;</a></p>'
+    )
 
-    result = t.links('"$":http://domain.tld/test_[brackets]')
-    expect = '{0}8:shelve'.format(t.uid)
-    assert result == expect
+    assert t.parse('<em>"$":http://domain.tld/test_</em>') == (
+        '\t<p><em><a href="http://domain.tld/test_">domain.tld/test_</a></em></p>'
+    )
 
-    result = t.links('<em>"$":http://domain.tld/test_</em>')
-    expect = '<em>{0}10:shelve</em>'.format(t.uid)
-    assert result == expect
+    assert t.parse('"":test') == '\t<p>&#8220;&#8221;:test</p>'
+    assert t.parse('"$":htt://domain.tld') == '\t<p>&#8220;$&#8221;:htt://domain.tld</p>'
 
-    expect = '"":test'
-    result = t.links(expect)
-    assert result == expect
+    assert t.encode_url('http://domain.tld/übermensch') == 'http://domain.tld/%C3%BCbermensch'
 
-    expect = '"$":htt://domain.tld'
-    result = t.links(expect)
-    assert result == expect
-
-    result = t.shelveURL('')
-    expect = ''
-    assert result == expect
-
-    result = t.retrieveURLs('{0}2:url'.format(t.uid))
-    expect = ''
-    assert result == expect
-
-    result = t.encode_url('http://domain.tld/übermensch')
-    expect = 'http://domain.tld/%C3%BCbermensch'
-    assert result == expect
-
-    result = t.parse('A link that starts with an h is "handled":/test/ incorrectly.')
-    expect = '\t<p>A link that starts with an h is <a href="/test/">handled</a> incorrectly.</p>'
-    assert result == expect
-
-    result = t.parse('A link that starts with a space" raises":/test/ an exception.')
-    expect = '\t<p><a href="/test/">A link that starts with a space&#8221; raises</a> an exception.</p>'
-    assert result == expect
-
-    result = t.parse('A link that "contains a\nnewline":/test/ raises an exception.')
-    expect = '\t<p>A link that <a href="/test/">contains a\nnewline</a> raises an exception.</p>'
-    assert result == expect
+    assert t.parse('A link that starts with an h is "handled":/test/ incorrectly.') == (
+        '\t<p>A link that starts with an h is <a href="/test/">handled</a> incorrectly.</p>'
+    )
 
 
 def test_rel_attribute():

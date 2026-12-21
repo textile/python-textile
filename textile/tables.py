@@ -173,23 +173,23 @@ def parse_table_block(
             if not table_children:
                 cap_match = _CAPTION_RE.match(stripped)
                 if cap_match:
-                    cap_attrs = parse_block_attributes(
-                        cap_match.group('atts'),
-                        restricted=restricted,
-                    )
-                    cap_text = cap_match.group('caption_text').rstrip()
-                    if cap_text.endswith('|'):
-                        cap_text = cap_text[:-1]
-                    cap_text = cap_text.strip()
-                    table_children.append(
-                        Element(
-                            tag='caption',
-                            attributes=cap_attrs,
-                            children=parse_inline(cap_text),
+                    raw_cap = cap_match.group('caption_text').rstrip()
+                    if raw_cap.endswith('|'):
+                        raw_cap = raw_cap[:-1]
+                    if '|' not in raw_cap:
+                        cap_attrs = parse_block_attributes(
+                            cap_match.group('atts'),
+                            restricted=restricted,
                         )
-                    )
-                    idx += 1
-                    continue
+                        table_children.append(
+                            Element(
+                                tag='caption',
+                                attributes=cap_attrs,
+                                children=parse_inline(raw_cap.strip()),
+                            )
+                        )
+                        idx += 1
+                        continue
 
             cg_match = _COLGROUP_RE.match(stripped)
             if cg_match:

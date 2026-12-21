@@ -63,11 +63,9 @@ select = ["E", "F", "W", "I", "UP", "B"]
 ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
-# Legacy 4.x modules scheduled for replacement in the 5.0 rewrite
-"textile/core.py" = ["I", "UP", "B"]
+# Remaining legacy utility/CLI modules
 "textile/regex_strings.py" = ["I", "UP", "B"]
 "textile/textilefactory.py" = ["I", "UP", "B"]
 "textile/utils.py" = ["I", "UP", "B"]
 "textile/__main__.py" = ["I", "UP", "B"]
-"textile/objects/*.py" = ["I", "UP", "B"]
 "tests/*.py" = ["I", "UP", "B"]

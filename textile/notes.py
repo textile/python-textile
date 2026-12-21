@@ -24,13 +24,8 @@ _NOTELIST_RE = re.compile(
     flags=re.UNICODE,
 )
 
-_FOOTNOTE_REF_RE = re.compile(
-    rf'(?<=\S)\[(?P<id>{regex_snippets["digit"]}+)(?P<nolink>!?)\]',
-    flags=re.UNICODE,
-)
-
-_NOTE_REF_RE = re.compile(
-    rf'\[(?P<atts>{cls_re_s})\#(?P<label>[^\]!]+)(?P<nolink>!?)\]',
+_INLINE_REF_LEADING_FN_RE = re.compile(
+    rf'^(?P<fn>\[(?P<fn_id>{regex_snippets["digit"]}+)(?P<fn_nolink>!?)\])',
     flags=re.UNICODE,
 )
 
@@ -145,7 +140,7 @@ class NoteRegistry:
         """Record a ``note#label.`` definition (first definition per label wins)."""
         record = self.notes.get(label)
         if record is None:
-            record = NoteRecord(label=label, note_id=self.next_id())
+            record = NoteRecord(label=label, note_id='')
             self.notes[label] = record
         if not record.defined:
             record.defined = True
@@ -163,7 +158,7 @@ class NoteRegistry:
         """Build a ``<sup>`` AST element for ``[#label]`` or ``[#label!]``."""
         record = self.notes.get(label)
         if record is None:
-            record = NoteRecord(label=label, note_id=self.next_id())
+            record = NoteRecord(label=label, note_id='')
             self.notes[label] = record
 
         if record.seq is None:
@@ -172,6 +167,9 @@ class NoteRegistry:
 
         ref_id = self.next_id()
         record.refids.append(ref_id)
+
+        if not record.note_id:
+            record.note_id = self.next_id()
 
         span_node: Node = Element(
             tag='span',
@@ -332,13 +330,24 @@ def _resolve_node_refs(
             if tag in SKIP_NOTE_TAGS:
                 return node
             new_children: list[Node] = []
+            prev_was_inline = False
             for child in children:
                 if isinstance(child, TextNode):
                     new_children.extend(
-                        _resolve_text_refs(child.text, registry, restricted=restricted)
+                        _resolve_text_refs(
+                            child.text,
+                            registry,
+                            restricted=restricted,
+                            preceded_by_inline=prev_was_inline,
+                        )
                     )
-                else:
+                    prev_was_inline = False
+                elif isinstance(child, Element):
                     new_children.append(_resolve_node_refs(child, registry, restricted=restricted))
+                    prev_was_inline = child.tag != 'br'
+                else:
+                    new_children.append(child)
+                    prev_was_inline = False
             return Element(tag=tag, attributes=dict(attributes), children=new_children)
 
         case _:
@@ -350,13 +359,26 @@ def _resolve_text_refs(
     registry: NoteRegistry,
     *,
     restricted: bool,
+    preceded_by_inline: bool = False,
 ) -> list[Node]:
     if '[' not in text:
         return [TextNode(text)]
 
     nodes: list[Node] = []
     pos = 0
-    for match in _INLINE_REF_RE.finditer(text):
+
+    if preceded_by_inline:
+        lead = _INLINE_REF_LEADING_FN_RE.match(text)
+        if lead:
+            nodes.append(
+                registry.build_footnote_ref(
+                    lead.group('fn_id'),
+                    nolink=lead.group('fn_nolink') == '!',
+                )
+            )
+            pos = lead.end()
+
+    for match in _INLINE_REF_RE.finditer(text, pos):
         if match.start() > pos:
             nodes.append(TextNode(text[pos : match.start()]))
 

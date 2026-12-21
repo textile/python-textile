@@ -3,20 +3,9 @@ from textile import Textile
 
 def test_getRefs():
     t = Textile()
-    result = t.getRefs("some text [Google]http://www.google.com")
-    expect = 'some text '
-    assert result == expect
-
-    result = t.urlrefs
-    expect = {'Google': 'http://www.google.com'}
-    assert result == expect
+    result = t.parse('Visit "Google":Google\n\n[Google]http://www.google.com')
+    assert result == '\t<p>Visit <a href="http://www.google.com">Google</a></p>'
 
     t2 = Textile()
-
-    result = t2.getRefs("my ftp [ftp]ftp://example.com")
-    expect = 'my ftp '
-    assert result == expect
-
-    result = t2.urlrefs
-    expect = {'ftp': 'ftp://example.com'}
-    assert result == expect
+    result = t2.parse('Get "files":ftp\n\n[ftp]ftp://example.com')
+    assert result == '\t<p>Get <a href="ftp://example.com">files</a></p>'

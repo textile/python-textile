@@ -41,13 +41,13 @@ def test_auto_numbered_notes_and_notelist_modes():
         'notelist(notes)+.'
     )
     html = parser.parse(text)
-    assert '<a href="#noten1"><span id="noterefn4">1</span></a>' in html
-    assert '<sup class="cls"><span id="noterefn5">2</span></sup>' in html
+    assert '<a href="#noten2"><span id="noterefn1">1</span></a>' in html
+    assert '<sup class="cls"><span id="noterefn3">2</span></sup>' in html
     assert '<ol class="notes">' in html
-    assert '<sup><a href="#noterefn4">a</a></sup> <sup><a href="#noterefn6">b</a></sup>' in html
-    assert '<span id="noten1"> </span>First <strong>note</strong>.' in html
+    assert '<sup><a href="#noterefn1">a</a></sup> <sup><a href="#noterefn5">b</a></sup>' in html
+    assert '<span id="noten2"> </span>First <strong>note</strong>.' in html
     assert 'Duplicate ignored' not in html
-    assert '<li><span id="noten2"> </span>No-backlink note.</li>' in html
+    assert '<li><span id="noten4"> </span>No-backlink note.</li>' in html
     assert 'Undefined Note [#missing].' in html
     assert '<li>Unreferenced note.</li>' in html
 
@@ -62,10 +62,10 @@ def test_notelist_caret_symbol_and_empty():
     )
     html = parser.parse(text)
     # Caret mode: single backlink 'a'
-    assert '<li><sup><a href="#noterefk2">a</a></sup><span id="notek1"> </span>Body.</li>' in html
+    assert '<li><sup><a href="#noterefk1">a</a></sup><span id="notek2"> </span>Body.</li>' in html
     # Symbol mode: non-incrementing † for both backlinks
     assert (
-        '<sup><a href="#noterefk2">†</a></sup> <sup><a href="#noterefk3">†</a></sup>' in html
+        '<sup><a href="#noterefk1">†</a></sup> <sup><a href="#noterefk3">†</a></sup>' in html
     )
 
     # Empty notelist emits nothing

@@ -215,3 +215,20 @@ def test_parser_linear_time_on_redos_payload():
     dt = time.perf_counter() - t0
     assert dt < 0.2
     assert html == f'\t<p>{payload}</p>'
+
+
+def test_textile_parse_to_ast_api():
+    from textile import Textile
+
+    doc = Textile().parse_to_ast('Hello *world*')
+    assert doc == Document(
+        children=[
+            Element(
+                tag='p',
+                children=[
+                    TextNode('Hello '),
+                    Element(tag='strong', children=[TextNode('world')]),
+                ],
+            )
+        ]
+    )

@@ -54,7 +54,7 @@ def test_acronyms_and_caps_xhtml_and_html5():
 def test_glyphs_skip_code_pre_and_notextile():
     parser = TextileParser()
     assert parser.parse('@"raw" -- QED@') == '\t<p><code>"raw" -- QED</code></p>'
-    assert parser.parse('pre. "raw" -- QED') == '<pre>"raw" -- QED</pre>'
+    assert parser.parse('pre. "raw" -- QED') == '<pre>&quot;raw&quot; -- QED</pre>'
     assert parser.parse('notextile. "raw" -- QED') == '"raw" -- QED'
 
     restricted = TextileParser(restricted=True)

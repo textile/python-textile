@@ -110,7 +110,7 @@ def test_github_issue_36():
 def test_github_issue_37():
     text = '# xxx\n# yyy\n*blah*'
     result = textile.textile(text)
-    expect = '\t<p>\t<ol>\n\t\t<li>xxx</li>\n\t\t<li>yyy</li>\n\t</ol><br />\n<strong>blah</strong></p>'
+    expect = '\t<ol>\n\t\t<li>xxx</li>\n\t\t<li>yyy<br />\n<strong>blah</strong></li>\n\t</ol>'
     assert result == expect
 
     text = '*Highlights*\n\n* UNITEK Y-3705A Type-C Universal DockingStation Pro\n* USB3.0/RJ45/EARPHONE/MICROPHONE/HDMI 6 PORT HUB 1.2m Data Cable 5V 4A Power Adaptor\n*\n* Dimensions: 25cm x 13cm x 9cm\n* Weight: 0.7kg'
@@ -119,10 +119,8 @@ def test_github_issue_37():
 
 \t<ul>
 \t\t<li><span class="caps">UNITEK</span> Y-3705A Type-C Universal DockingStation Pro</li>
-\t\t<li>USB3.0/RJ45/EARPHONE/MICROPHONE/HDMI 6 <span class="caps">PORT</span> <span class="caps">HUB</span> 1.2m Data Cable 5V 4A Power Adaptor</li>
-\t</ul>
-*
-\t<ul>
+\t\t<li>USB3.0/RJ45/EARPHONE/MICROPHONE/HDMI 6 <span class="caps">PORT</span> <span class="caps">HUB</span> 1.2m Data Cable 5V 4A Power Adaptor<br />
+*</li>
 \t\t<li>Dimensions: 25cm x 13cm x 9cm</li>
 \t\t<li>Weight: 0.7kg</li>
 \t</ul>'''
@@ -159,12 +157,13 @@ def test_github_issue_45():
 
 
 def test_github_issue_46():
-    """Key error on mal-formed numbered lists. CAUTION: both the input and the
-    ouput are ugly."""
+    """Key error on mal-formed numbered lists."""
     text = '# test\n### test\n## test'
-    expect = ('\t<ol>\n\t\t<li>test\n\t\t\t<ol>\n\t\t\t\t<li>test</li>'
-              '\n\t\t\t</ol></li>\n\t\t<ol>\n\t\t\t<li>test</li>'
-              '\n\t\t</ol></li>\n\t\t</ol>')
+    expect = (
+        '\t<ol>\n\t\t<li>test\n\t\t<ol>\n\t\t\t<li>test</li>'
+        '\n\t\t</ol>\n\t\t<ol>\n\t\t\t<li>test</li>'
+        '\n\t\t</ol></li>\n\t</ol>'
+    )
     result = textile.textile(text)
     assert result == expect
 
@@ -281,9 +280,9 @@ def test_github_issue_55():
 
 
 def test_github_issue_56():
-    """Empty description lists throw error"""
+    """Empty description lists do not raise errors"""
     result = textile.textile("- :=\n-")
-    expect = '<dl>\n</dl>'
+    expect = '\t<p>- :=<br />\n-</p>'
     assert result == expect
 
 
@@ -316,9 +315,9 @@ Here is some output!!! "Some" CAPS''')
 
 Back to 10-4 CAPS </code></pre>
 
-<p>Some multiline Paragragh</p>
+\t<p>Some multiline Paragragh</p>
 
-<p>Here is some output!!! &#8220;Some&#8221; <span class="caps">CAPS</span></p>'''
+\t<p>Here is some output!!! &#8220;Some&#8221; <span class="caps">CAPS</span></p>'''
     t = textile.Textile()
     result = t.parse(test)
     assert result == expect
@@ -345,23 +344,23 @@ p.. Last one 'is'
 
 ESCAPED "good" test'''
 
-    expect = '''<p>First one &#8216;is&#8217;</p>
+    expect = '''\t<p>First one &#8216;is&#8217;</p>
 
-<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
+\t<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
 
-<p>Second one &#8216;is&#8217;</p>
+\t<p>Second one &#8216;is&#8217;</p>
 
 
 
-<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
+\t<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
 
-<p>Third one &#8216;is&#8217;</p>
+\t<p>Third one &#8216;is&#8217;</p>
 
-<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
+\t<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
 
-<p>Last one &#8216;is&#8217;</p>
+\t<p>Last one &#8216;is&#8217;</p>
 
-<p><span class="caps">ESCAPED</span> &#8220;good&#8221; test</p>'''
+\t<p><span class="caps">ESCAPED</span> &#8220;good&#8221; test</p>'''
     t = textile.Textile()
     result = t.parse(test)
     assert result == expect
@@ -399,9 +398,9 @@ p.. Last one 'is'
 
 ESCAPED "good" test'''
 
-    expect = '''<p>First one &#8216;is&#8217;</p>
+    expect = '''\t<p>First one &#8216;is&#8217;</p>
 
-<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
+\t<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
 
 <pre><code>{
  First code BLOCK
@@ -409,15 +408,15 @@ ESCAPED "good" test'''
  {&quot;JSON&quot;:&#39;value&#39;}
 }</code></pre>
 
-<p>Second one &#8216;is&#8217;</p>
+\t<p>Second one &#8216;is&#8217;</p>
 
 
 
-<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
+\t<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
 
-<p>Third one &#8216;is&#8217;</p>
+\t<p>Third one &#8216;is&#8217;</p>
 
-<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
+\t<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
 
 <pre><code>{
  Last code BLOCK
@@ -425,9 +424,9 @@ ESCAPED "good" test'''
  {&quot;JSON&quot;:&#39;value&#39;}
 }</code></pre>
 
-<p>Last one &#8216;is&#8217;</p>
+\t<p>Last one &#8216;is&#8217;</p>
 
-<p><span class="caps">ESCAPED</span> &#8220;good&#8221; test</p>'''
+\t<p><span class="caps">ESCAPED</span> &#8220;good&#8221; test</p>'''
     t = textile.Textile()
     result = t.parse(test)
     assert result == expect

@@ -159,6 +159,25 @@ def test_images_and_linked_images():
     assert _render_inline('!pic.png!:https://example.com') == (
         '<a href="https://example.com"><img alt="" src="pic.png" /></a>'
     )
+    assert _render_inline('[!pic.png!:https://example.com]', rel='nofollow') == (
+        '<a href="https://example.com" rel="nofollow"><img alt="" src="pic.png" /></a>'
+    )
+    assert _render_inline('[!pic.png!:https://example.com]') == (
+        '<a href="https://example.com"><img alt="" src="pic.png" /></a>'
+    )
+    assert _render_inline('[!pic.png!:https://example.com') == (
+        '[<a href="https://example.com"><img alt="" src="pic.png" /></a>'
+    )
+    assert _render_inline('[!pic.png!:javascript:alert(1)]', restricted=True) == (
+        '[<img alt="" src="pic.png" />:javascript:alert(1)]'
+    )
+    assert _render_inline('[!pic.png!extra]') == '[<img alt="" src="pic.png" />extra]'
+    assert _render_inline('!nonexistent_image.png!', get_sizes=True) == (
+        '<img alt="" src="nonexistent_image.png" />'
+    )
+    assert _render_inline('"host":http://[2001:db8::1]') == (
+        '<a href="http://[2001:db8::1]">host</a>'
+    )
     # Unsafe or malformed images
     assert _render_inline('!javascript:alert(1)!', restricted=True) == '!javascript:alert(1)!'
     assert _render_inline('!pic.png!:javascript:alert(1)', restricted=True) == (

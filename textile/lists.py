@@ -109,8 +109,19 @@ def _parse_redcloth_dl(
                 i += 1
             defn_text = '\n'.join(def_lines).strip()
         else:
-            defn_text = defn
+            def_lines = [defn]
             i += 1
+            while i < n and not _REDCLOTH_DL_RE.match(lines[i]):
+                line = lines[i]
+                if line.rstrip().endswith('=:'):
+                    stripped = line.rstrip()[:-2].rstrip()
+                    if stripped:
+                        def_lines.append(stripped)
+                    i += 1
+                    break
+                def_lines.append(line)
+                i += 1
+            defn_text = '\n'.join(def_lines).strip()
 
         dl.children.append(Element(tag='dd', children=parse_inline(defn_text)))
 
