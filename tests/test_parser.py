@@ -49,11 +49,11 @@ def test_parse_inline_empty_line_branch():
 
 def test_parse_explicit_paragraph_and_headings():
     parser = TextileParser()
-    text = 'h1(title#top). Main Heading\n\np{color:blue}[en]. Styled paragraph'
+    text = 'h1(title#top). Main Heading\n\np{color:blue;margin:30px}[en]. Styled paragraph'
     html = parser.parse(text)
     assert html == (
         '\t<h1 class="title" id="top">Main Heading</h1>\n\n'
-        '\t<p style="color:blue;" lang="en">Styled paragraph</p>'
+        '\t<p lang="en" style="color:blue; margin:30px;">Styled paragraph</p>'
     )
 
 
@@ -69,12 +69,13 @@ def test_parse_blockquote_and_cite_escaping():
     parser = TextileParser(restricted=True)
     text = 'bq.:http://example.com/"onmouseover="alert(1) Quoted text'
     assert parser.parse(text) == (
-        '\t<blockquote cite="http://example.com/&quot;onmouseover=&quot;alert(1)">'
-        '<p>Quoted text</p></blockquote>'
+        '\t<blockquote cite="http://example.com/&quot;onmouseover=&quot;alert(1)">\n'
+        '\t\t<p>Quoted text</p>\n'
+        '\t</blockquote>'
     )
 
     plain_bq = TextileParser().parse('bq. Simple quote')
-    assert plain_bq == '\t<blockquote><p>Simple quote</p></blockquote>'
+    assert plain_bq == '\t<blockquote>\n\t\t<p>Simple quote</p>\n\t</blockquote>'
 
 
 def test_parse_pre_and_bc_blocks():
@@ -83,6 +84,30 @@ def test_parse_pre_and_bc_blocks():
     assert (
         parser.parse('bc(python). x < y')
         == '<pre class="python"><code class="python">x &lt; y</code></pre>'
+    )
+
+
+def test_parse_raw_html_pre_and_comments_unrestricted():
+    parser = TextileParser()
+    assert (
+        parser.parse('I am <b>very</b> serious.\n\n<pre>\nI am <b>very</b> serious.\n</pre>')
+        == '\t<p>I am <b>very</b> serious.</p>\n\n<pre>\nI am &lt;b&gt;very&lt;/b&gt; serious.\n</pre>'
+    )
+    assert (
+        parser.parse('<pre>\n<code>\na.gsub!( /</, "" )\n</code>\n</pre>')
+        == '<pre>\n<code>\na.gsub!( /&lt;/, "" )\n</code>\n</pre>'
+    )
+    assert (
+        parser.parse('<pre><code>x < y</code></pre>')
+        == '<pre><code>x &lt; y</code></pre>'
+    )
+    assert (
+        parser.parse('An ordinary block.\n\n<!-- A comment block -->')
+        == '\t<p>An ordinary block.</p>\n\n<!-- A comment block -->'
+    )
+    assert (
+        parser.parse('h2. Head\n\n\n\nBody')
+        == '\t<h2>Head</h2>\n\n\n\n\t<p>Body</p>'
     )
 
 
@@ -110,8 +135,8 @@ def test_parse_extended_blocks():
     assert html == (
         '\t<p class="lead">First para</p>\n\n'
         '\t<p class="lead">Second para</p>\n\n'
-        '\t<blockquote cite="https://example.org"><p>First quote</p></blockquote>\n\n'
-        '\t<blockquote><p>Quote one</p><p>Quote two</p></blockquote>\n\n'
+        '\t<blockquote cite="https://example.org">\n\t\t<p>First quote</p>\n\t</blockquote>\n\n'
+        '\t<blockquote>\n\t\t<p>Quote one</p>\n\t\t<p>Quote two</p>\n\t</blockquote>\n\n'
         '<pre><code>line 1\n\nline 2</code></pre>\n\n'
         '<span>a</span>\n\n<span>b</span>\n\n'
         '\t<h2>Heading line 1\n\nHeading line 2</h2>'
@@ -122,7 +147,7 @@ def test_parse_extended_bq_with_cite_and_restricted_notextile():
     parser = TextileParser(restricted=True)
     assert (
         parser.parse('bq..:https://example.com Quote A\n\nQuote B')
-        == '\t<blockquote cite="https://example.com"><p>Quote A</p><p>Quote B</p></blockquote>'
+        == '\t<blockquote cite="https://example.com">\n\t\t<p>Quote A</p>\n\t\t<p>Quote B</p>\n\t</blockquote>'
     )
     assert parser.parse('notextile.. <a>1</a>\n\n<b>2</b>') == '&lt;a&gt;1&lt;/a&gt;\n\n&lt;b&gt;2&lt;/b&gt;'
 
@@ -138,9 +163,9 @@ def test_parse_leading_space_passthrough():
 def test_parse_lite_mode():
     parser = TextileParser(lite=True, html_type='html5')
     assert parser.parse('h1. Not a heading\n\nbq. Still a quote') == (
-        '\t<p>h1. Not a heading</p>\n\n\t<blockquote><p>Still a quote</p></blockquote>'
+        '\t<p>h1. Not a heading</p>\n\n\t<blockquote>\n\t\t<p>Still a quote</p>\n\t</blockquote>'
     )
-    assert parser.parse('line1\nline2') == '\t<p>line1<br>\nline2</p>'
+    assert parser.parse('line1\nline2') == '\t<p>line1<br />\nline2</p>'
 
 
 def test_parse_block_attributes_comprehensive():

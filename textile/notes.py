@@ -318,7 +318,7 @@ def resolve_notes_in_ast(
         else:
             final_children.append(child)
 
-    return Document(children=final_children)
+    return Document(children=final_children, separators=doc.separators)
 
 
 def _resolve_node_refs(

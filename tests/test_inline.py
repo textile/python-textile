@@ -1,7 +1,7 @@
 import time
 
 from textile.ast import Element, HTMLRenderer, TextNode
-from textile.inline import InlineParser, is_safe_url
+from textile.inline import InlineParser, encode_url, human_readable_url, is_safe_url
 from textile.parser import TextileParser
 
 
@@ -79,19 +79,40 @@ def test_inline_code_and_notextile():
     assert _render_inline('==unclosed') == '==unclosed'
 
 
+def test_encode_and_human_readable_url():
+    assert encode_url('https://user:pass@[::1]:8080/a b') == 'https://user:pass@[::1]:8080/a%20b'
+    assert encode_url('https://user@example.com/path') == 'https://user@example.com/path'
+    assert encode_url('http://:80/x') == 'http:///x'
+    assert encode_url('/relative/(x)') == '/relative/%28x%29'
+    assert human_readable_url('https://example.com/start') == 'example.com/start'
+    assert human_readable_url('mailto:hi@example.com') == 'hi@example.com'
+    assert human_readable_url('/plain/path') == '/plain/path'
+
+
+def test_inline_raw_html_unrestricted():
+    assert _render_inline('a <!-- comment --> b') == 'a <!-- comment --> b'
+    assert _render_inline('a <!-- unclosed') == 'a &lt;!-- unclosed'
+    assert _render_inline('<notextile>*raw*</notextile>') == '*raw*'
+    assert _render_inline('<code>a < b</code>') == '<code>a &lt; b</code>'
+    assert _render_inline('<b>bold</b> and 1 < 2') == '<b>bold</b> and 1 &lt; 2'
+
+
 def test_links_titles_attributes_brackets_and_punct():
     assert _render_inline('"Example":https://example.com.') == (
         '<a href="https://example.com">Example</a>.'
     )
     assert _render_inline('"Wiki":https://en.wikipedia.org/wiki/Foo_(bar).') == (
-        '<a href="https://en.wikipedia.org/wiki/Foo_(bar)">Wiki</a>.'
+        '<a href="https://en.wikipedia.org/wiki/Foo_%28bar%29">Wiki</a>.'
+    )
+    assert _render_inline('"$":https://textpattern.com/start') == (
+        '<a href="https://textpattern.com/start">textpattern.com/start</a>'
     )
     assert _render_inline('"(ext)Click *here*(Go now)":https://example.com', rel='nofollow') == (
         '<a class="ext" href="https://example.com" title="Go now" rel="nofollow">'
         'Click <strong>here</strong></a>'
     )
     assert _render_inline('["Bracketed":https://example.com/a(1)]') == (
-        '<a href="https://example.com/a(1)">Bracketed</a>'
+        '<a href="https://example.com/a%281%29">Bracketed</a>'
     )
     # Invalid / incomplete links fall back to plain text
     assert _render_inline('"no url":') == '"no url":'

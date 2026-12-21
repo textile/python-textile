@@ -16,7 +16,7 @@ _CELL_ATTS = rf'(?:{_SPAN_TOKEN}|{_ALIGN_TOKEN}|{_ATTR_BLOCK})*'
 
 _TABLE_HEADER_RE = re.compile(rf'^table(?P<atts>{_TABLE_ATTS})\.(?:[ \t]+(?P<summary>.*))?$')
 _CAPTION_RE = re.compile(rf'^\|=(?P<atts>{_TABLE_ATTS})\.[ \t]*(?P<caption_text>.*)$')
-_COLGROUP_RE = re.compile(rf'^\|:(?P<atts>{_TABLE_ATTS})\.[ \t]*(?P<cols>.*)$')
+_COLGROUP_RE = re.compile(rf'^\|:(?P<atts>{_CELL_ATTS})\.[ \t]*(?P<cols>.*)$')
 _ROWGROUP_RE = re.compile(rf'^\|(?P<part>[\^\-~])(?P<atts>{_TABLE_ATTS})\.[ \t]*$')
 _ROW_ATTS_RE = re.compile(rf'^(?P<ratts>{_TABLE_ATTS})\. (?P<rest>\|.*)$', flags=re.DOTALL)
 _CELL_ATTS_RE = re.compile(
@@ -50,16 +50,36 @@ def is_table_block(chunk: str) -> bool:
 def _parse_colgroup(raw_atts: str, raw_cols: str, *, restricted: bool) -> Element:
     cg_attrs = parse_block_attributes(raw_atts, element='col', restricted=restricted)
     cols: list[Node] = []
-    if raw_cols:
-        for token in raw_cols.split('|'):
-            cleaned = token.strip()
-            if cleaned:
-                col_attrs = parse_block_attributes(cleaned, element='col', restricted=restricted)
+    stripped_cols = raw_cols.rstrip()
+    if stripped_cols.endswith('|'):
+        stripped_cols = stripped_cols[:-1]
+
+    if stripped_cols:
+        if '|' in stripped_cols:
+            tokens = stripped_cols.split('|')
+            first_token = tokens[0].strip()
+            if first_token:
+                cg_attrs.update(parse_block_attributes(first_token, element='col', restricted=restricted))
+            for token in tokens[1:]:
+                col_attrs = parse_block_attributes(token.strip(), element='col', restricted=restricted)
                 cols.append(Element(tag='col', attributes=col_attrs))
+        else:
+            extra_attrs = parse_block_attributes(
+                stripped_cols.strip(),
+                element='col',
+                restricted=restricted,
+            )
+            cg_attrs.update(extra_attrs)
     return Element(tag='colgroup', attributes=cg_attrs, children=cols)
 
 
-def _parse_row(raw_row: str, parse_inline: InlineParserFn, *, restricted: bool) -> Element:
+def _parse_row(
+    raw_row: str,
+    parse_inline: InlineParserFn,
+    *,
+    restricted: bool,
+    parse_cell_lists: InlineParserFn | None = None,
+) -> Element:
     row_str = raw_row.strip()
     row_attrs: dict[str, str] = {}
     rmatch = _ROW_ATTS_RE.match(row_str)
@@ -88,11 +108,17 @@ def _parse_row(raw_row: str, parse_inline: InlineParserFn, *, restricted: bool) 
             cell_attrs = {}
             content = raw_cell
 
+        if parse_cell_lists is not None:
+            list_nodes = parse_cell_lists(content)
+            children = list_nodes if list_nodes else parse_inline(content)
+        else:
+            children = parse_inline(content)
+
         cells.append(
             Element(
                 tag=tag,
                 attributes=cell_attrs,
-                children=parse_inline(content),
+                children=children,
             )
         )
 
@@ -104,6 +130,7 @@ def parse_table_block(
     parse_inline: InlineParserFn,
     *,
     restricted: bool = False,
+    parse_cell_lists: InlineParserFn | None = None,
 ) -> Element:
     """Parse a Textile table block into a structured ``<table>`` AST :class:`Element`."""
     lines = chunk.split('\n')
@@ -127,7 +154,12 @@ def parse_table_block(
             return
         raw_row = '\n'.join(row_buf)
         row_buf.clear()
-        row_elem = _parse_row(raw_row, parse_inline, restricted=restricted)
+        row_elem = _parse_row(
+            raw_row,
+            parse_inline,
+            restricted=restricted,
+            parse_cell_lists=parse_cell_lists,
+        )
         if current_group is not None:
             current_group.children.append(row_elem)
         else:
@@ -138,15 +170,26 @@ def parse_table_block(
         stripped = line.lstrip()
 
         if not row_buf:
-            cap_match = _CAPTION_RE.match(stripped)
-            if cap_match:
-                cap_attrs = parse_block_attributes(cap_match.group('atts'), restricted=restricted)
-                cap_text = cap_match.group('caption_text').strip()
-                table_children.append(
-                    Element(tag='caption', attributes=cap_attrs, children=parse_inline(cap_text))
-                )
-                idx += 1
-                continue
+            if not table_children:
+                cap_match = _CAPTION_RE.match(stripped)
+                if cap_match:
+                    cap_attrs = parse_block_attributes(
+                        cap_match.group('atts'),
+                        restricted=restricted,
+                    )
+                    cap_text = cap_match.group('caption_text').rstrip()
+                    if cap_text.endswith('|'):
+                        cap_text = cap_text[:-1]
+                    cap_text = cap_text.strip()
+                    table_children.append(
+                        Element(
+                            tag='caption',
+                            attributes=cap_attrs,
+                            children=parse_inline(cap_text),
+                        )
+                    )
+                    idx += 1
+                    continue
 
             cg_match = _COLGROUP_RE.match(stripped)
             if cg_match:

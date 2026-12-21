@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from urllib.parse import urlparse
+from urllib.parse import quote, unquote, urlparse, urlsplit, urlunsplit
 
 from textile.ast import Element, Node, RawHTMLNode, TextNode, escape_text
 from textile.attributes import parse_block_attributes
@@ -42,6 +42,57 @@ _IMAGE_ALIGN_MAP: dict[str, str] = {
 
 _ATTR_TOKEN_RE = re.compile(r'(?:\([^)\n]+\)|\[[^\]\n]+\]|\{[^}\n]+\})+')
 _URL_RE = re.compile(r'\S+')
+_HTML_COMMENT_RE = re.compile(r'<!--.*?-->', flags=re.DOTALL)
+_NOTEXTILE_TAG_RE = re.compile(r'<notextile>(.*?)</notextile>', flags=re.DOTALL | re.IGNORECASE)
+_PROTECTED_HTML_TAG_RE = re.compile(
+    r'<(code|pre)(?P<attrs>[^>]*)>(?P<body>.*?)</\1>',
+    flags=re.DOTALL | re.IGNORECASE,
+)
+_RAW_HTML_TAG_RE = re.compile(r'</?[a-zA-Z][a-zA-Z0-9-]*(?:\s[^<>]*?)?/?>')
+
+
+_IPV6_NETLOC_RE = re.compile(
+    r'^(?:(?P<user>[^:@]+)(?::(?P<password>[^:@]+))?@)?'
+    r'(?P<host>\[[^\]]+\])(?::(?P<port>[0-9]+))?$'
+)
+_NETLOC_RE = re.compile(
+    r'^(?:(?P<user>[^:@]+)(?::(?P<password>[^:@]+))?@)?'
+    r'(?P<host>[^:]+)(?::(?P<port>[0-9]+))?$'
+)
+
+
+def encode_url(url: str) -> str:
+    """Percent-encode URL path/userinfo components per RFC 3986, preserving IPv6 netlocs."""
+    parsed = urlsplit(url)
+    user = ''
+    password = ''
+    host = ''
+    port = ''
+    if parsed.netloc:
+        match = _IPV6_NETLOC_RE.match(parsed.netloc) or _NETLOC_RE.match(parsed.netloc)
+        if match:
+            user = quote(match.group('user') or '')
+            password = quote(match.group('password') or '')
+            host = match.group('host') or ''
+            port = match.group('port') or ''
+
+    path = '/'.join(quote(unquote(part), b'') for part in parsed.path.split('/'))
+    netloc = ''
+    if user:
+        netloc = f'{user}:{password}@' if password else f'{user}@'
+    netloc = f'{netloc}{host}'
+    if port:
+        netloc = f'{netloc}:{port}'
+    return urlunsplit((parsed.scheme, netloc, path, parsed.query, parsed.fragment))
+
+
+def human_readable_url(url: str) -> str:
+    """Return a displayable URL with the leading scheme stripped."""
+    if '://' in url:
+        return url.split('://', 1)[1]
+    if ':' in url:
+        return url.split(':', 1)[1]
+    return url
 
 
 def is_safe_url(url: str, *, restricted: bool = False) -> bool:
@@ -116,6 +167,40 @@ class InlineParser:
 
         while i < n:
             ch = text[i]
+
+            # 0. Unrestricted raw HTML comments, protected tags, and inline HTML tags
+            if ch == '<' and not self.restricted:
+                if text[i : i + 4] == '<!--':
+                    c_match = _HTML_COMMENT_RE.match(text, i)
+                    if c_match:
+                        flush()
+                        nodes.append(RawHTMLNode(c_match.group(0)))
+                        i = c_match.end()
+                        continue
+
+                nt_match = _NOTEXTILE_TAG_RE.match(text, i)
+                if nt_match:
+                    flush()
+                    nodes.append(RawHTMLNode(nt_match.group(1)))
+                    i = nt_match.end()
+                    continue
+
+                prot_match = _PROTECTED_HTML_TAG_RE.match(text, i)
+                if prot_match:
+                    flush()
+                    tag_name = prot_match.group(1)
+                    tag_attrs = prot_match.group('attrs')
+                    tag_body = escape_text(prot_match.group('body'))
+                    nodes.append(RawHTMLNode(f'<{tag_name}{tag_attrs}>{tag_body}</{tag_name}>'))
+                    i = prot_match.end()
+                    continue
+
+                raw_tag_match = _RAW_HTML_TAG_RE.match(text, i)
+                if raw_tag_match:
+                    flush()
+                    nodes.append(RawHTMLNode(raw_tag_match.group(0)))
+                    i = raw_tag_match.end()
+                    continue
 
             # 1. Inline no-textile: ==...==
             if ch == '=' and text[i : i + 2] == '==' and ('notextile', False) not in dead:
@@ -265,18 +350,23 @@ class InlineParser:
                 return None
             next_pos = url_match.end() - len(trailing)
 
+        is_ref = raw_url in self.url_refs
         resolved_url = self.url_refs.get(raw_url, raw_url)
         if not is_safe_url(resolved_url, restricted=self.restricted):
             return None
 
+        encoded_url = resolved_url if is_ref else encode_url(resolved_url)
         link_attrs: dict[str, str] = dict(attrs)
-        link_attrs['href'] = resolved_url
+        link_attrs['href'] = encoded_url
         if title:
             link_attrs['title'] = title
         if self.rel:
             link_attrs['rel'] = self.rel
 
-        children = self._parse_segment(label, depth=depth + 1)
+        if label == '$':
+            children: list[Node] = [TextNode(human_readable_url(resolved_url))]
+        else:
+            children = self._parse_segment(label, depth=depth + 1)
         return Element(tag='a', attributes=link_attrs, children=children), next_pos
 
     def _try_image(self, text: str, pos: int) -> tuple[Element, int] | None:

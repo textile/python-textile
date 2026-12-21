@@ -85,6 +85,22 @@ def test_render_document_without_indent():
     assert renderer.render(doc) == '<p>No tab</p>'
 
 
+def test_render_document_custom_separators_and_table_other_child():
+    renderer = HTMLRenderer()
+    doc = Document(
+        children=[
+            Element(tag='h2', children=[TextNode('Head')]),
+            Element(tag='p', children=[TextNode('Body')]),
+        ],
+        separators=['\n\n\n\n'],
+    )
+    assert renderer.render(doc) == '\t<h2>Head</h2>\n\n\n\n\t<p>Body</p>'
+
+    # Non-standard child directly inside table falls back cleanly
+    tbl = Element(tag='table', children=[RawHTMLNode('<!-- note -->')])
+    assert renderer.render(tbl, depth=1) == '<table>\n\t<!-- note -->\n\t</table>'
+
+
 def test_renderer_invalid_html_type():
     with pytest.raises(ValueError, match='Unsupported html_type'):
         HTMLRenderer(html_type='html4')  # type: ignore[arg-type]

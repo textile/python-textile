@@ -30,10 +30,17 @@ def _marker_tags(marker_char: str) -> tuple[str, str]:
             return ('dl', 'dd')
 
 
+def _match_list_item(line: str) -> re.Match[str] | None:
+    match = _LIST_ITEM_RE.match(line)
+    if match and match.group('start') and not match.group('markers').endswith('#'):
+        return None
+    return match
+
+
 def is_list_block(chunk: str) -> bool:
     """Return True if *chunk* begins with a Textile list or RedCloth definition list."""
     first_line = chunk.split('\n', 1)[0]
-    return bool(_LIST_ITEM_RE.match(first_line) or _REDCLOTH_DL_RE.match(first_line))
+    return bool(_match_list_item(first_line) or _REDCLOTH_DL_RE.match(first_line))
 
 
 @dataclass(slots=True)
@@ -83,8 +90,11 @@ def _parse_redcloth_dl(
         dt_attrs = parse_block_attributes(raw_atts, restricted=restricted)
         dl.children.append(Element(tag='dt', attributes=dt_attrs, children=parse_inline(term)))
 
-        # Multiline definition: `- term :=\n...\n=:`
+        # Multiline definition or consecutive <dt>: `- term :=\n...`
         if not defn:
+            if i + 1 < n and _REDCLOTH_DL_RE.match(lines[i + 1]):
+                i += 1
+                continue
             def_lines: list[str] = []
             i += 1
             while i < n:
@@ -120,7 +130,7 @@ def _parse_standard_list(
     # Group raw lines into (match, full_text) entries so continuation lines attach cleanly
     entries: list[tuple[re.Match[str], str]] = []
     for line in chunk.split('\n'):
-        match = _LIST_ITEM_RE.match(line)
+        match = _match_list_item(line)
         if match:
             entries.append((match, match.group('content')))
         elif entries:
@@ -129,6 +139,7 @@ def _parse_standard_list(
 
     roots: list[Node] = []
     stack: list[_ListFrame] = []
+    pending_list_attrs: dict[tuple[int, str], dict[str, str]] = {}
 
     def pop_frame() -> None:
         frame = stack.pop()
@@ -143,6 +154,17 @@ def _parse_standard_list(
         depth = len(markers)
         list_tag, item_tag = _marker_tags(markers[-1])
 
+        # Attribute-only list header line (e.g. `#(ordered#list2).`)
+        if not raw_content.strip() and match.group(0).rstrip().endswith('.'):
+            header_attrs = parse_block_attributes(raw_atts, restricted=restricted)
+            if list_tag == 'ol':
+                if start_token == '_':
+                    header_attrs['start'] = str(ol_starts.get(depth, 1))
+                elif start_token:
+                    header_attrs['start'] = start_token
+            pending_list_attrs[(depth, list_tag)] = header_attrs
+            continue
+
         # Pop deeper frames
         while stack and stack[-1].depth > depth:
             pop_frame()
@@ -153,12 +175,12 @@ def _parse_standard_list(
 
         # Open new list frame if needed
         if not stack or stack[-1].depth < depth:
-            list_attrs = parse_block_attributes(raw_atts, restricted=restricted)
+            list_attrs = pending_list_attrs.pop((depth, list_tag), {})
+            if raw_atts:
+                list_attrs.update(parse_block_attributes(raw_atts, restricted=restricted))
             if list_tag == 'ol':
                 if start_token == '_':
-                    continued = ol_starts.get(depth, 1)
-                    if continued > 1:
-                        list_attrs['start'] = str(continued)
+                    list_attrs['start'] = str(ol_starts.get(depth, 1))
                 elif start_token:
                     list_attrs['start'] = start_token
 

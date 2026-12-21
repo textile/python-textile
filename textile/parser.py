@@ -78,6 +78,25 @@ _FULL_BLOCK_RE = _compile_block_re(FULL_BLOCK_TAGS)
 _LITE_BLOCK_RE = _compile_block_re(LITE_BLOCK_TAGS)
 _RESTRICTED_URL_REF_RE = _compile_url_ref_re(RESTRICTED_URL_SCHEMES)
 _UNRESTRICTED_URL_REF_RE = _compile_url_ref_re(UNRESTRICTED_URL_SCHEMES)
+_RAW_PRE_BLOCK_RE = re.compile(r'^<pre(?P<attrs>[^>]*)>(?P<body>.*)</pre>$', flags=re.DOTALL | re.IGNORECASE)
+_RAW_CODE_INNER_RE = re.compile(r'(<code[^>]*>)(.*?)(</code>)', flags=re.DOTALL | re.IGNORECASE)
+_RAW_COMMENT_BLOCK_RE = re.compile(r'^<!--.*?-->$', flags=re.DOTALL)
+
+
+def _escape_raw_pre_body(body: str) -> str:
+    """Escape HTML inside a raw ``<pre>`` block while preserving nested ``<code>`` tags."""
+    out: list[str] = []
+    pos = 0
+    for m in _RAW_CODE_INNER_RE.finditer(body):
+        if m.start() > pos:
+            out.append(escape_text(body[pos : m.start()]))
+        out.append(m.group(1))
+        out.append(escape_text(m.group(2)))
+        out.append(m.group(3))
+        pos = m.end()
+    if pos < len(body):
+        out.append(escape_text(body[pos:]))
+    return ''.join(out)
 
 
 def normalize_newlines(text: str) -> str:
@@ -120,7 +139,11 @@ class TextileParser:
         self.max_span_depth = max_span_depth
         self.link_prefix = link_prefix
         self.url_refs: dict[str, str] = {}
-        self.renderer = HTMLRenderer(html_type=html_type)
+        self.renderer = HTMLRenderer(
+            html_type=html_type,
+            sort_attributes=True,
+            self_closing_voids=True,
+        )
         self.inline_parser = InlineParser(
             restricted=restricted,
             rel=rel,
@@ -129,6 +152,7 @@ class TextileParser:
         )
         self.glyph_transformer = GlyphTransformer(
             html_type=html_type,
+            restricted=restricted,
             glyph_definitions=glyph_definitions,
         )
 
@@ -160,20 +184,47 @@ class TextileParser:
         if not normalized:
             return Document()
 
-        raw_blocks = re.split(r'\n{2,}', normalized)
+        parts = re.split(r'(\n{2,})', normalized)
         block_re = _LITE_BLOCK_RE if self.lite else _FULL_BLOCK_RE
 
         nodes: list[Node] = []
+        separators: list[str] = []
+        pending_sep: str | None = None
         active_ext: _ActiveExtendedBlock | None = None
         ol_starts: dict[int, int] = {}
         registry = NoteRegistry(link_prefix=self.link_prefix)
         notelist_placeholders: dict[int, NoteListSpec] = {}
 
-        for chunk in raw_blocks:
+        def append_nodes(new_nodes: list[Node]) -> None:
+            nonlocal pending_sep
+            for item in new_nodes:
+                if nodes:
+                    separators.append(pending_sep if pending_sep is not None else '\n\n')
+                    pending_sep = None
+                nodes.append(item)
+
+        def parse_cell_lists(cell_content: str) -> list[Node]:
+            stripped = cell_content.lstrip()
+            if not stripped or not is_list_block(stripped):
+                return []
+            return parse_list_block(
+                stripped,
+                self.parse_inline,
+                restricted=self.restricted,
+                ol_starts=ol_starts,
+            )
+
+        for piece in parts:
+            if not piece.strip():
+                if active_ext is None:
+                    pending_sep = piece
+                continue
+
+            chunk = piece
             match = block_re.match(chunk)
             if match:
                 if active_ext is not None:
-                    nodes.extend(self._finalize_extended(active_ext, registry))
+                    append_nodes(self._finalize_extended(active_ext, registry))
                     active_ext = None
 
                 tag = match.group('tag')
@@ -200,9 +251,15 @@ class TextileParser:
                         registry=registry,
                     )
                     if node is not None:
-                        nodes.append(node)
+                        append_nodes([node])
             elif active_ext is not None:
                 active_ext.chunks.append(chunk)
+            elif not self.restricted and (pre_match := _RAW_PRE_BLOCK_RE.match(chunk)) is not None:
+                pre_attrs = pre_match.group('attrs')
+                pre_body = _escape_raw_pre_body(pre_match.group('body'))
+                append_nodes([RawHTMLNode(f'<pre{pre_attrs}>{pre_body}</pre>')])
+            elif not self.restricted and _RAW_COMMENT_BLOCK_RE.match(chunk):
+                append_nodes([RawHTMLNode(chunk)])
             elif not self.lite and (note_def := match_note_def(chunk)) is not None:
                 note_attrs = parse_block_attributes(
                     note_def.group('att') or '',
@@ -214,18 +271,24 @@ class TextileParser:
                     attrs=note_attrs,
                     content=self.parse_inline(note_def.group('content')),
                 )
+                pending_sep = None
             elif not self.lite and (
                 notelist_spec := match_notelist(chunk, restricted=self.restricted)
             ) is not None:
                 placeholder = Element(tag='notelist')
                 notelist_placeholders[id(placeholder)] = notelist_spec
-                nodes.append(placeholder)
+                append_nodes([placeholder])
             elif not self.lite and is_table_block(chunk):
-                nodes.append(
-                    parse_table_block(chunk, self.parse_inline, restricted=self.restricted)
-                )
+                append_nodes([
+                    parse_table_block(
+                        chunk,
+                        self.parse_inline,
+                        restricted=self.restricted,
+                        parse_cell_lists=parse_cell_lists,
+                    )
+                ])
             elif not self.lite and is_list_block(chunk):
-                nodes.extend(
+                append_nodes(
                     parse_list_block(
                         chunk,
                         self.parse_inline,
@@ -235,21 +298,22 @@ class TextileParser:
                 )
             elif chunk.startswith(' '):
                 if self.restricted:
-                    nodes.append(TextNode(chunk))
+                    append_nodes([TextNode(chunk)])
                 else:
-                    nodes.append(RawHTMLNode(chunk))
+                    append_nodes([RawHTMLNode(chunk)])
             else:
-                nodes.append(
+                append_nodes([
                     Element(
                         tag='p',
                         children=self.parse_inline(chunk),
                     )
-                )
+                ])
 
         if active_ext is not None:
-            nodes.extend(self._finalize_extended(active_ext, registry))
+            append_nodes(self._finalize_extended(active_ext, registry))
 
-        doc = Document(children=nodes)
+        has_custom_sep = any(s != '\n\n' for s in separators)
+        doc = Document(children=nodes, separators=separators if has_custom_sep else None)
         doc = resolve_notes_in_ast(
             doc,
             registry,

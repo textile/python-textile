@@ -10,6 +10,7 @@ from textile.ast import (
     RawHTMLNode,
     TextNode,
     escape_text,
+    escape_text_preserve_entities,
 )
 from textile.regex_strings import pnct_re_s, re, regex_snippets
 
@@ -127,6 +128,10 @@ _TYPOGRAPHY_PATTERNS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r'[([]\+\/-[])]'), '{plusminus}'),
 )
 
+_LEADING_APOSTROPHE_RE = re.compile(
+    rf"^'(?={regex_snippets['wrd']})",
+    flags=re.UNICODE,
+)
 _LEADING_CLOSE_SINGLE_RE = re.compile(
     rf"^'(?={regex_snippets['space']}|{pnct_re_s}|$)",
     flags=re.UNICODE,
@@ -144,9 +149,11 @@ class GlyphTransformer:
         self,
         *,
         html_type: HTMLType = 'xhtml',
+        restricted: bool = False,
         glyph_definitions: Mapping[str, str] | None = None,
     ) -> None:
         self.html_type = html_type
+        self.restricted = restricted
         defs = dict(DEFAULT_GLYPH_DEFINITIONS)
         if glyph_definitions:
             defs.update(glyph_definitions)
@@ -159,8 +166,11 @@ class GlyphTransformer:
     def transform(self, node: Node) -> Node:
         """Return a transformed AST with typographic glyphs applied to eligible text nodes."""
         match node:
-            case Document(children=children):
-                return Document(children=self._transform_children(children))
+            case Document(children=children, separators=separators):
+                return Document(
+                    children=self._transform_children(children),
+                    separators=separators,
+                )
 
             case Element(tag=tag, attributes=attributes, children=children):
                 if tag in SKIP_GLYPH_TAGS:
@@ -202,6 +212,7 @@ class GlyphTransformer:
     def _apply_typography(self, text: str, *, preceded_by_inline: bool) -> str:
         out = text
         if preceded_by_inline:
+            out = _LEADING_APOSTROPHE_RE.sub(self.glyph_definitions['apostrophe'], out)
             out = _LEADING_CLOSE_SINGLE_RE.sub(self.glyph_definitions['quote_single_close'], out)
             out = _LEADING_CLOSE_DOUBLE_RE.sub(self.glyph_definitions['quote_double_close'], out)
         for pattern, replacement in self._replacers:
@@ -253,7 +264,11 @@ class GlyphTransformer:
         return nodes
 
     def _transform_plain_segment(self, segment: str, *, preceded_by_inline: bool) -> list[Node]:
-        escaped = escape_text(segment)
+        escaped = (
+            escape_text(segment)
+            if self.restricted
+            else escape_text_preserve_entities(segment)
+        )
         styled = self._apply_typography(escaped, preceded_by_inline=preceded_by_inline)
 
         nodes: list[Node] = []
@@ -274,7 +289,7 @@ class GlyphTransformer:
                 nodes.append(RawHTMLNode(suffix))
             pos = match.end()
 
-        if pos == 0 and styled == escaped:
+        if pos == 0 and styled == escape_text(segment):
             return [TextNode(segment)]
 
         tail = styled[pos:]

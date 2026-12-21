@@ -60,9 +60,10 @@ def parse_block_attributes(
             end = raw_atts.find('}', i + 1)
             if end != -1:
                 if not restricted:
-                    raw_style = raw_atts[i + 1 : end].strip().rstrip(';')
-                    if raw_style:
-                        styles.append(raw_style)
+                    for part in raw_atts[i + 1 : end].split(';'):
+                        cleaned_part = part.strip()
+                        if cleaned_part:
+                            styles.append(cleaned_part)
                 i = end + 1
                 continue
 
@@ -78,7 +79,7 @@ def parse_block_attributes(
 
         if ch == '(':
             end = raw_atts.find(')', i + 1)
-            if end != -1 and '(' not in raw_atts[i + 1 : end]:
+            if end > i + 1 and '(' not in raw_atts[i + 1 : end]:
                 inner = raw_atts[i + 1 : end]
                 if _SAFE_ID_CLASS_RE.match(inner):
                     if '#' in inner:
