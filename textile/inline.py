@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from urllib.parse import urlparse
 
-from textile.ast import Element, Node, RawHTMLNode, TextNode
+from textile.ast import Element, Node, RawHTMLNode, TextNode, escape_text
 from textile.attributes import parse_block_attributes
 
 RESTRICTED_URL_SCHEMES: frozenset[str] = frozenset({'http', 'https', 'ftp', 'mailto'})
@@ -123,7 +123,9 @@ class InlineParser:
                 if end != -1:
                     flush()
                     raw = text[i + 2 : end]
-                    nodes.append(TextNode(raw) if self.restricted else RawHTMLNode(raw))
+                    nodes.append(
+                        RawHTMLNode(escape_text(raw)) if self.restricted else RawHTMLNode(raw)
+                    )
                     i = end + 2
                     continue
                 dead.add(('notextile', False))

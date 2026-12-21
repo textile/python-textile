@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Literal
+
+_STANDALONE_AMP_RE = re.compile(r'&(?!#?[xX]?(?:[0-9a-fA-F]+|\w{1,8});)')
 
 HTMLType = Literal['xhtml', 'html5']
 
@@ -72,9 +75,15 @@ def escape_text(text: str) -> str:
 
 
 def escape_attribute(value: str) -> str:
-    """Escape HTML special characters in an attribute value."""
+    """Escape HTML special characters in an attribute value.
+
+    Always escapes ``<``, ``>``, ``"``, and ``'`` to prevent attribute breakout,
+    while preserving already-encoded HTML character entities such as ``&#8217;``.
+    """
     return (
-        escape_text(value)
+        _STANDALONE_AMP_RE.sub('&amp;', value)
+        .replace('<', '&lt;')
+        .replace('>', '&gt;')
         .replace("'", '&#39;')
         .replace('"', '&quot;')
     )

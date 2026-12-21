@@ -74,7 +74,7 @@ def test_definition_lists_standard_and_redcloth():
         '<dt class="cls">Coffee</dt><dd>Hot beverage</dd>'
         '<dt>Tea</dt><dd>Line one<br />\nLine two</dd>'
         '<dt>EmptyEnd</dt><dd>Body</dd>'
-        '<dt>Unclosed</dt><dd>EOF body</dd>'
+        '<dt>Unclosed</dt><dd><span class="caps">EOF</span> body</dd>'
         '</dl>'
     )
 

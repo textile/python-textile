@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from textile.ast import (
@@ -11,8 +12,10 @@ from textile.ast import (
     Node,
     RawHTMLNode,
     TextNode,
+    escape_text,
 )
 from textile.attributes import parse_block_attributes
+from textile.glyphs import GlyphTransformer
 from textile.inline import (
     RESTRICTED_URL_SCHEMES,
     UNRESTRICTED_URL_SCHEMES,
@@ -98,6 +101,7 @@ class TextileParser:
         html_type: HTMLType = 'xhtml',
         rel: str = '',
         max_span_depth: int = 5,
+        glyph_definitions: Mapping[str, str] | None = None,
     ) -> None:
         self.restricted = restricted
         self.lite = lite
@@ -112,6 +116,10 @@ class TextileParser:
             rel=rel,
             max_span_depth=max_span_depth,
             url_refs=self.url_refs,
+        )
+        self.glyph_transformer = GlyphTransformer(
+            html_type=html_type,
+            glyph_definitions=glyph_definitions,
         )
 
     def parse(self, text: str) -> str:
@@ -205,7 +213,10 @@ class TextileParser:
         if active_ext is not None:
             nodes.extend(self._finalize_extended(active_ext))
 
-        return Document(children=nodes)
+        doc = Document(children=nodes)
+        transformed = self.glyph_transformer.transform(doc)
+        assert isinstance(transformed, Document)
+        return transformed
 
     def parse_inline(self, text: str) -> list[Node]:
         """Parse inline Textile formatting, links, images, and line breaks."""
@@ -227,7 +238,7 @@ class TextileParser:
                 return None
 
             case 'notextile':
-                return TextNode(content) if self.restricted else RawHTMLNode(content)
+                return RawHTMLNode(escape_text(content)) if self.restricted else RawHTMLNode(content)
 
             case 'pre':
                 return Element(
@@ -287,7 +298,7 @@ class TextileParser:
 
             case 'notextile':
                 joined = '\n\n'.join(active.chunks)
-                return [TextNode(joined) if self.restricted else RawHTMLNode(joined)]
+                return [RawHTMLNode(escape_text(joined)) if self.restricted else RawHTMLNode(joined)]
 
             case 'pre' | 'bc':
                 joined = '\n\n'.join(active.chunks)
