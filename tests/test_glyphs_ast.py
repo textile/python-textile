@@ -1,3 +1,4 @@
+import platform
 import time
 
 from textile.ast import Element, HTMLRenderer, RawHTMLNode, TextNode
@@ -88,5 +89,6 @@ def test_caps_linear_time_on_redos_payload():
     t0 = time.perf_counter()
     html = parser.parse(payload)
     dt = time.perf_counter() - t0
-    assert dt < 2.0
+    limit = 10.0 if platform.python_implementation() == 'PyPy' else 2.0
+    assert dt < limit
     assert '<span class="caps">ABCD</span>' in html

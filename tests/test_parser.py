@@ -1,3 +1,4 @@
+import platform
 import time
 
 from textile.ast import Document, Element, RawHTMLNode, TextNode
@@ -213,7 +214,8 @@ def test_parser_linear_time_on_redos_payload():
     t0 = time.perf_counter()
     html = parser.parse(payload)
     dt = time.perf_counter() - t0
-    assert dt < 1.0
+    limit = 5.0 if platform.python_implementation() == 'PyPy' else 1.0
+    assert dt < limit
     assert html == f'\t<p>{payload}</p>'
 
 

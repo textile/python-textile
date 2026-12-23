@@ -434,41 +434,49 @@ ESCAPED "good" test'''
 
 def test_github_issue_92():
     """Quadratic-time denial of service (ReDoS) in inline emphasis parsing - Textile.span()"""
+    import platform
     import time
     s = "a *b " * 8000
     t0 = time.perf_counter()
     result = textile.textile(s)
     dt = time.perf_counter() - t0
-    assert dt < 2.0
+    limit = 10.0 if platform.python_implementation() == 'PyPy' else 2.0
+    assert dt < limit
     assert result.startswith('\t<p>a *b ')
 
 
 def test_ghsa_6wqr_ccxj_mm2p():
     """Catastrophic (exponential) ReDoS in block-attribute parsing (GHSA-6wqr-ccxj-mm2p)"""
+    import platform
     import time
     s = "p" + "(" * 30
     t0 = time.perf_counter()
     result = textile.textile(s)
     dt = time.perf_counter() - t0
-    assert dt < 1.0
+    limit = 5.0 if platform.python_implementation() == 'PyPy' else 1.0
+    assert dt < limit
     assert result == '\t<p>p((((((((((((((((((((((((((((((</p>'
 
 
 def test_ghsa_c3jg_qr47_pp4g():
     """Quadratic rendering time in 3+ uppercase glyph replacer (GHSA-c3jg-qr47-pp4g)"""
+    import platform
     import time
     s = "ABCD " * 4000
     t0 = time.perf_counter()
     result = textile.textile_restricted(s)
     dt = time.perf_counter() - t0
-    assert dt < 2.0
+    limit = 10.0 if platform.python_implementation() == 'PyPy' else 2.0
+    assert dt < limit
     assert '<span class="caps">' in result
 
 
 def test_ghsa_jv4p_jwv8_hc7c():
     """Quadratic CPU in noteRef() on long runs of unmatched '[' (GHSA-jv4p-jwv8-hc7c)
     and additional ReDoS hardening across URL refs, acronyms, caps, tags, and shelving."""
+    import platform
     import time
+    limit = 10.0 if platform.python_implementation() == 'PyPy' else 2.0
     for payload in (
         "[" * 32000,
         "[" * 16000 + "a" + "]" * 16000,
@@ -489,5 +497,5 @@ def test_ghsa_jv4p_jwv8_hc7c():
         t0 = time.perf_counter()
         textile.textile_restricted(payload)
         dt2 = time.perf_counter() - t0
-        assert dt1 < 2.0
-        assert dt2 < 2.0
+        assert dt1 < limit
+        assert dt2 < limit

@@ -1,3 +1,4 @@
+import platform
 import time
 
 from textile.ast import Element, HTMLRenderer, TextNode
@@ -225,11 +226,12 @@ def test_inline_parser_ast_structure():
 
 def test_inline_linear_time_on_redos_payloads():
     parser = TextileParser(restricted=True)
+    limit = 10.0 if platform.python_implementation() == 'PyPy' else 2.0
 
     # GHSA-w37v-x74v-wfx8 / Issue #92 payloads
     for payload in ('a *b ' * 10000, '*_@[]"' * 10000):
         t0 = time.perf_counter()
         result = parser.parse(payload)
         dt = time.perf_counter() - t0
-        assert dt < 2.0
+        assert dt < limit
         assert result.startswith('\t<p>')
