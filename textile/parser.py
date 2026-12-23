@@ -76,10 +76,12 @@ def _compile_url_ref_re(schemes: frozenset[str]) -> re.Pattern[str]:
     )
 
 
+# Compiled block-level matchers (used by TextileParser.parse_to_ast)
 _FULL_BLOCK_RE = _compile_block_re(FULL_BLOCK_TAGS)
 _LITE_BLOCK_RE = _compile_block_re(LITE_BLOCK_TAGS)
 _RESTRICTED_URL_REF_RE = _compile_url_ref_re(RESTRICTED_URL_SCHEMES)
 _UNRESTRICTED_URL_REF_RE = _compile_url_ref_re(UNRESTRICTED_URL_SCHEMES)
+# Standalone raw HTML blocks allowed verbatim in unrestricted mode
 _RAW_PRE_BLOCK_RE = re.compile(r'^<pre(?P<attrs>[^>]*)>(?P<body>.*)</pre>$', flags=re.DOTALL | re.IGNORECASE)
 _RAW_CODE_INNER_RE = re.compile(r'(<code[^>]*>)(.*?)(</code>)', flags=re.DOTALL | re.IGNORECASE)
 _RAW_COMMENT_BLOCK_RE = re.compile(r'^<!--.*?-->$', flags=re.DOTALL)
@@ -198,6 +200,7 @@ class TextileParser:
 
     def parse_to_ast(self, text: str) -> Document:
         """Parse Textile source into a structured :class:`Document` AST."""
+        # Normalize line endings and extract standalone `[alias]url` definitions first
         self.url_refs.clear()
         normalized = normalize_newlines(text)
         if not normalized.strip():
@@ -207,6 +210,7 @@ class TextileParser:
         if not normalized:
             return Document()
 
+        # Inline-only mode (`block_tags=False`): skip block parsing and return inline nodes directly
         if not self.block_tags:
             registry = NoteRegistry(link_prefix=self.link_prefix)
             inline_nodes = self.parse_inline(normalized)
@@ -224,6 +228,8 @@ class TextileParser:
             seps = [''] * (len(first.children) - 1) if len(first.children) > 1 else None
             return Document(children=first.children, separators=seps)
 
+        # Split the document on blank lines (`\n\n+`), keeping the separators so
+        # multi-blank-line spacing between blocks (and inside extended blocks) is preserved
         parts = re.split(r'(\n{2,})', normalized)
         block_re = _LITE_BLOCK_RE if self.lite else _FULL_BLOCK_RE
 
@@ -261,6 +267,7 @@ class TextileParser:
             )
 
         for piece in parts:
+            # 0. Blank-line separator between chunks (retained for output spacing)
             if not piece.strip():
                 if active_ext is not None:
                     active_ext.separators.append(piece)
@@ -269,6 +276,9 @@ class TextileParser:
                 continue
 
             chunk = piece
+
+            # 1. Explicit Textile block tag: `p.`, `h1.`–`h6.`, `bq.`, `bc.`, `pre.`,
+            #    `notextile.`, `###.`, `fnN.`, or extended `..` variants (e.g. `p..`, `bc..`)
             match = block_re.match(chunk)
             if match:
                 if active_ext is not None:
@@ -302,8 +312,12 @@ class TextileParser:
                     )
                     if node is not None:
                         append_nodes([node])
+
+            # 2. Continuation chunk belonging to an open extended (`..`) block
             elif active_ext is not None:
                 active_ext.chunks.append(chunk)
+
+            # 3. Raw HTML blocks in unrestricted mode (`<pre>`, `<!-- ... -->`, `<p>`/`<div>`/etc.)
             elif not self.restricted and (pre_match := _RAW_PRE_BLOCK_RE.match(chunk)) is not None:
                 pre_attrs = pre_match.group('attrs')
                 pre_body = _escape_raw_pre_body(pre_match.group('body'))
@@ -313,6 +327,8 @@ class TextileParser:
             elif not self.restricted and _RAW_HTML_BLOCK_RE.match(chunk):
                 rendered_raw = ''.join(self.renderer.render(n) for n in self.parse_inline(chunk))
                 append_nodes([RawHTMLNode(rendered_raw)])
+
+            # 4. Auto-numbered note definitions (`note#label. text`), consumed silently
             elif not self.lite and (note_def := match_note_def(chunk)) is not None:
                 note_attrs = parse_block_attributes(
                     note_def.group('att') or '',
@@ -325,12 +341,16 @@ class TextileParser:
                     content=self.parse_inline(note_def.group('content')),
                 )
                 pending_sep = None
+
+            # 5. Note list placeholder (`notelist.`), expanded after all inline refs are numbered
             elif not self.lite and (
                 notelist_spec := match_notelist(chunk, restricted=self.restricted)
             ) is not None:
                 placeholder = Element(tag='notelist')
                 notelist_placeholders[id(placeholder)] = notelist_spec
                 append_nodes([placeholder])
+
+            # 6. Textile tables (`table.` or `|...|`)
             elif not self.lite and is_table_block(chunk):
                 append_nodes([
                     parse_table_block(
@@ -340,6 +360,8 @@ class TextileParser:
                         parse_cell_lists=parse_cell_lists,
                     )
                 ])
+
+            # 7. Textile lists (`*`, `#`, `;`, `:`, or RedCloth `- term := def`)
             elif not self.lite and is_list_block(chunk):
                 append_nodes(
                     parse_list_block(
@@ -349,18 +371,26 @@ class TextileParser:
                         ol_starts=ol_starts,
                     )
                 )
+
+            # 8. Leading-space passthrough line (unwrapped; escaped in restricted mode)
             elif chunk.startswith(' '):
                 if self.restricted:
                     append_nodes([TextNode(chunk)])
                 else:
                     append_nodes([RawHTMLNode(chunk)])
+
+            # 9. Default fallback: plain paragraph `<p>` (checking for an embedded list)
             else:
                 append_nodes(self._parse_paragraph_or_embedded_list(chunk, ol_starts))
 
+        # Close any extended (`..`) block that stayed open through end-of-document
         if active_ext is not None:
             ext_nodes, ext_seps = self._finalize_extended(active_ext, registry)
             append_nodes(ext_nodes, ext_seps)
 
+        # Assemble the Document AST, then run post-parse tree passes:
+        #   1) resolve inline `[1]` / `[#label]` refs and expand `notelist.` placeholders
+        #   2) apply typographic glyphs, acronyms, and `<span class="caps">`
         has_custom_sep = any(s != '\n\n' for s in separators)
         doc = Document(children=nodes, separators=separators if has_custom_sep else None)
         doc = resolve_notes_in_ast(
@@ -419,6 +449,8 @@ class TextileParser:
         raw_atts: str = '',
         registry: NoteRegistry | None = None,
     ) -> Node | None:
+        """Build an AST node for a single explicit Textile block tag."""
+        # Footnote definition (`fn1.`, `fn1^.`)
         if tag.startswith('fn') and registry is not None:
             return registry.build_footnote_block(
                 tag[2:],
@@ -428,12 +460,15 @@ class TextileParser:
             )
 
         match tag:
+            # Textile block comment (`###. ...`): omitted from AST
             case '###':
                 return None
 
+            # Raw no-textile block (`notextile. ...`): skipped by inline & glyph passes
             case 'notextile':
                 return RawHTMLNode(escape_text(content)) if self.restricted else RawHTMLNode(content)
 
+            # Preformatted block (`pre. ...`): HTML/quote-escaped, no inline parsing
             case 'pre':
                 encoded = escape_text(content).replace("'", '&#39;').replace('"', '&quot;')
                 return Element(
@@ -442,6 +477,7 @@ class TextileParser:
                     children=[RawHTMLNode(encoded)],
                 )
 
+            # Block code (`bc. ...`): `<pre><code>...</code></pre>`, no inline parsing
             case 'bc':
                 encoded = escape_text(content).replace("'", '&#39;').replace('"', '&quot;')
                 return Element(
@@ -456,6 +492,7 @@ class TextileParser:
                     ],
                 )
 
+            # Blockquote (`bq.` / `bq.:cite`): wraps inner `<p>` inside `<blockquote>`
             case 'bq':
                 outer_attrs: dict[str, str] = {}
                 if cite:
@@ -473,6 +510,7 @@ class TextileParser:
                     ],
                 )
 
+            # Headings (`h1.`–`h6.`): shifted by `head_offset` and clamped to h1..h6
             case 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6':
                 return Element(
                     tag=self._resolve_heading_tag(tag),
@@ -480,6 +518,7 @@ class TextileParser:
                     children=self.parse_inline(content),
                 )
 
+            # Explicit paragraph (`p.`) or other standard block element
             case _:
                 return Element(
                     tag=tag,
@@ -488,6 +527,7 @@ class TextileParser:
                 )
 
     def _join_extended_chunks(self, active: _ActiveExtendedBlock) -> str:
+        """Rejoin chunks of an extended (`..`) block using their original blank-line separators."""
         parts: list[str] = []
         for idx, chunk in enumerate(active.chunks):
             if idx > 0:
@@ -501,15 +541,19 @@ class TextileParser:
         active: _ActiveExtendedBlock,
         registry: NoteRegistry,
     ) -> tuple[list[Node], list[str] | None]:
+        """Convert an accumulated extended (`..`) block into its final AST node(s)."""
         match active.tag:
+            # Extended block comment (`###..`)
             case '###':
                 return [], None
 
+            # Extended raw block (`notextile..`)
             case 'notextile':
                 joined = self._join_extended_chunks(active)
                 node: Node = RawHTMLNode(escape_text(joined)) if self.restricted else RawHTMLNode(joined)
                 return [node], None
 
+            # Extended preformatted / code blocks (`pre..`, `bc..`)
             case 'pre' | 'bc':
                 joined = self._join_extended_chunks(active)
                 built = self._build_block(
@@ -522,6 +566,7 @@ class TextileParser:
                 assert built is not None
                 return [built], None
 
+            # Extended blockquote (`bq..`): one `<p>` per chunk inside one `<blockquote>`
             case 'bq':
                 outer_attrs: dict[str, str] = {}
                 if active.cite:
@@ -543,6 +588,7 @@ class TextileParser:
                     )
                 ], None
 
+            # Extended paragraph (`p..`): emits one `<p>` per chunk with shared attributes
             case 'p':
                 return [
                     Element(
@@ -553,6 +599,7 @@ class TextileParser:
                     for chunk in active.chunks
                 ], list(active.separators)
 
+            # Extended headings (`h1..`–`h6..`): chunks joined with `\n\n` inside one heading
             case _:
                 children: list[Node] = []
                 for idx, chunk in enumerate(active.chunks):
