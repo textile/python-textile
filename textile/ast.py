@@ -254,3 +254,40 @@ class HTMLRenderer:
             return f'<{tag}{attr_str}>{"".join(parts)}</{tag}>'
 
         return None
+
+
+def format_ast(node: Node, *, indent: str = '  ') -> str:
+    """Return a human-readable, indented tree representation of an AST *node*."""
+    lines: list[str] = []
+
+    def _visit(current: Node, level: int) -> None:
+        pad = indent * level
+        match current:
+            case Document(children=children, separators=separators):
+                sep_info = f', separators={separators!r}' if separators else ''
+                lines.append(f'{pad}Document(blocks={len(children)}{sep_info})')
+                for child in children:
+                    _visit(child, level + 1)
+
+            case Fragment(children=children):
+                lines.append(f'{pad}Fragment')
+                for child in children:
+                    _visit(child, level + 1)
+
+            case Element(tag=tag, attributes=attributes, children=children):
+                attr_str = f' {attributes}' if attributes else ''
+                lines.append(f'{pad}Element<{tag}>{attr_str}')
+                for child in children:
+                    _visit(child, level + 1)
+
+            case TextNode(text=text):
+                lines.append(f'{pad}Text({text!r})')
+
+            case RawHTMLNode(html=raw_html):
+                lines.append(f'{pad}RawHTML({raw_html!r})')
+
+            case _:
+                raise TypeError(f'Unsupported AST node: {type(current).__name__}')
+
+    _visit(node, 0)
+    return '\n'.join(lines)

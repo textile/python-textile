@@ -1,6 +1,6 @@
 import pytest
 
-from textile.ast import Document, Element, Fragment, HTMLRenderer, RawHTMLNode, TextNode
+from textile.ast import Document, Element, Fragment, HTMLRenderer, RawHTMLNode, TextNode, format_ast
 
 
 def test_render_text_node_escapes_html():
@@ -110,3 +110,36 @@ def test_renderer_unsupported_node_type():
     renderer = HTMLRenderer()
     with pytest.raises(TypeError, match='Unsupported AST node'):
         renderer.render('not a node')  # type: ignore[arg-type]
+
+
+def test_format_ast():
+    doc = Document(
+        children=[
+            Element(
+                tag='p',
+                attributes={'class': 'intro'},
+                children=[
+                    TextNode('Hello '),
+                    Element(tag='strong', children=[TextNode('world')]),
+                ],
+            ),
+            Fragment(children=[TextNode('Lead:'), RawHTMLNode('&#8212;')]),
+        ],
+        separators=['\n'],
+    )
+    assert format_ast(doc) == (
+        "Document(blocks=2, separators=['\\n'])\n"
+        "  Element<p> {'class': 'intro'}\n"
+        "    Text('Hello ')\n"
+        "    Element<strong>\n"
+        "      Text('world')\n"
+        "  Fragment\n"
+        "    Text('Lead:')\n"
+        "    RawHTML('&#8212;')"
+    )
+
+    simple = Document(children=[Element(tag='p', children=[TextNode('hi')])])
+    assert format_ast(simple) == "Document(blocks=1)\n  Element<p>\n    Text('hi')"
+
+    with pytest.raises(TypeError, match='Unsupported AST node'):
+        format_ast('not a node')  # type: ignore[arg-type]
