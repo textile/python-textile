@@ -91,9 +91,11 @@ def test_encode_and_human_readable_url():
 
 def test_inline_raw_html_unrestricted():
     assert _render_inline('a <!-- comment --> b') == 'a <!-- comment --> b'
-    assert _render_inline('a <!-- unclosed') == 'a &lt;!-- unclosed'
+    assert _render_inline('a <!-- unclosed <!-- again') == 'a &lt;!-- unclosed &lt;!-- again'
     assert _render_inline('<notextile>*raw*</notextile>') == '*raw*'
+    assert _render_inline('<notextile>unclosed <notextile>two') == '<notextile>unclosed <notextile>two'
     assert _render_inline('<code>a < b</code>') == '<code>a &lt; b</code>'
+    assert _render_inline('<code>unclosed <code>two') == '<code>unclosed <code>two'
     assert _render_inline('<b>bold</b> and 1 < 2') == '<b>bold</b> and 1 &lt; 2'
 
 

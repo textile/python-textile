@@ -43,12 +43,11 @@ _IMAGE_ALIGN_MAP: dict[str, str] = {
     '=': 'center',
 }
 
-_ATTR_TOKEN_RE = re.compile(r'(?:\([^)\n]+\)|\[[^\]\n]+\]|\{[^}\n]+\})+')
+_ATTR_TOKEN_RE = re.compile(r'(?:\([^()\n]+\)|\[[^\[\]\n]+\]|\{[^{}\n]+\})+')
 _URL_RE = re.compile(r'\S+')
-_HTML_COMMENT_RE = re.compile(r'<!--.*?-->', flags=re.DOTALL)
 _NOTEXTILE_TAG_RE = re.compile(r'<notextile>(.*?)</notextile>', flags=re.DOTALL | re.IGNORECASE)
 _PROTECTED_HTML_TAG_RE = re.compile(
-    r'<(code|pre)(?P<attrs>[^>]*)>(?P<body>.*?)</\1>',
+    r'<(code|pre)(?P<attrs>[^<>]*)>(?P<body>.*?)</\1>',
     flags=re.DOTALL | re.IGNORECASE,
 )
 _RAW_HTML_TAG_RE = re.compile(r'</?[a-zA-Z][a-zA-Z0-9-]*(?:\s[^<>]*?)?/?>')
@@ -218,30 +217,41 @@ class InlineParser:
 
             # 0. Unrestricted raw HTML comments, protected tags, and inline HTML tags
             if ch == '<' and not self.restricted:
-                if text[i : i + 4] == '<!--':
-                    c_match = _HTML_COMMENT_RE.match(text, i)
-                    if c_match:
+                if text[i : i + 4] == '<!--' and ('comment', False) not in dead:
+                    end = text.find('-->', i + 4)
+                    if end != -1:
                         flush()
-                        nodes.append(RawHTMLNode(c_match.group(0)))
-                        i = c_match.end()
+                        nodes.append(RawHTMLNode(text[i : end + 3]))
+                        i = end + 3
                         continue
+                    dead.add(('comment', False))
 
-                nt_match = _NOTEXTILE_TAG_RE.match(text, i)
-                if nt_match:
-                    flush()
-                    nodes.append(RawHTMLNode(nt_match.group(1)))
-                    i = nt_match.end()
-                    continue
+                if (
+                    text[i : i + 11].lower() == '<notextile>'
+                    and ('notextile_tag', False) not in dead
+                ):
+                    nt_match = _NOTEXTILE_TAG_RE.match(text, i)
+                    if nt_match:
+                        flush()
+                        nodes.append(RawHTMLNode(nt_match.group(1)))
+                        i = nt_match.end()
+                        continue
+                    dead.add(('notextile_tag', False))
 
-                prot_match = _PROTECTED_HTML_TAG_RE.match(text, i)
-                if prot_match:
-                    flush()
-                    tag_name = prot_match.group(1)
-                    tag_attrs = prot_match.group('attrs')
-                    tag_body = escape_text(prot_match.group('body'))
-                    nodes.append(RawHTMLNode(f'<{tag_name}{tag_attrs}>{tag_body}</{tag_name}>'))
-                    i = prot_match.end()
-                    continue
+                if (
+                    text[i : i + 5].lower() in ('<code', '<pre>', '<pre ')
+                    and ('protected_tag', False) not in dead
+                ):
+                    prot_match = _PROTECTED_HTML_TAG_RE.match(text, i)
+                    if prot_match:
+                        flush()
+                        tag_name = prot_match.group(1)
+                        tag_attrs = prot_match.group('attrs')
+                        tag_body = escape_text(prot_match.group('body'))
+                        nodes.append(RawHTMLNode(f'<{tag_name}{tag_attrs}>{tag_body}</{tag_name}>'))
+                        i = prot_match.end()
+                        continue
+                    dead.add(('protected_tag', False))
 
                 raw_tag_match = _RAW_HTML_TAG_RE.match(text, i)
                 if raw_tag_match:
