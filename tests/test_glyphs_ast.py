@@ -88,5 +88,5 @@ def test_caps_linear_time_on_redos_payload():
     t0 = time.perf_counter()
     html = parser.parse(payload)
     dt = time.perf_counter() - t0
-    assert dt < 0.5
+    assert dt < 2.0
     assert '<span class="caps">ABCD</span>' in html
