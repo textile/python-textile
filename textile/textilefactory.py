@@ -1,18 +1,28 @@
-from .core import Textile
+from __future__ import annotations
+
+from typing import Any
+
+from textile.ast import HTMLType
+from textile.core import Textile
 
 
-class TextileFactory(object):
-    """ Use TextileFactory to create a Textile object which can be re-used to
-    process multiple strings with the same settings."""
+class TextileFactory:
+    """Create a reusable configuration for processing multiple Textile strings."""
 
-    def __init__(self, restricted=False, lite=False, sanitize=False,
-                 noimage=None, get_sizes=False, html_type='xhtml'):
-
-        self.class_parms = {}
-        self.method_parms = {}
+    def __init__(
+        self,
+        restricted: bool = False,
+        lite: bool = False,
+        sanitize: bool = False,
+        noimage: bool | None = None,
+        get_sizes: bool = False,
+        html_type: HTMLType = 'xhtml',
+    ) -> None:
+        self.class_parms: dict[str, Any] = {}
+        self.method_parms: dict[str, Any] = {}
 
         if lite and not restricted:
-            raise ValueError("lite can only be enabled in restricted mode")
+            raise ValueError('lite can only be enabled in restricted mode')
 
         if restricted:
             self.class_parms['restricted'] = True
@@ -26,10 +36,10 @@ class TextileFactory(object):
         self.method_parms['sanitize'] = sanitize
         self.class_parms['get_sizes'] = get_sizes
 
-        if html_type not in ['xhtml', 'html5']:
+        if html_type not in ('xhtml', 'html5'):
             raise ValueError("html_type must be 'xhtml' or 'html5'")
-        else:
-            self.class_parms['html_type'] = html_type
+        self.class_parms['html_type'] = html_type
 
-    def process(self, text):
+    def process(self, text: str) -> str:
+        """Parse *text* using the configured Textile options."""
         return Textile(**self.class_parms).parse(text, **self.method_parms)

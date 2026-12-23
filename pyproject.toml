@@ -63,8 +63,4 @@ select = ["E", "F", "W", "I", "UP", "B"]
 ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
-# Remaining legacy utility modules
-"textile/regex_strings.py" = ["I", "UP", "B"]
-"textile/textilefactory.py" = ["I", "UP", "B"]
-"textile/utils.py" = ["I", "UP", "B"]
 "tests/*.py" = ["I", "UP", "B"]
