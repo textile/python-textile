@@ -1,6 +1,6 @@
 import pytest
 
-from textile.ast import Document, Element, HTMLRenderer, RawHTMLNode, TextNode
+from textile.ast import Document, Element, Fragment, HTMLRenderer, RawHTMLNode, TextNode
 
 
 def test_render_text_node_escapes_html():
@@ -30,7 +30,7 @@ def test_render_element_and_nested_children():
             )
         ]
     )
-    assert renderer.render(doc) == '\t<p class="intro">Hello <strong>world</strong>!</p>'
+    assert renderer.render(doc) == '<p class="intro">Hello <strong>world</strong>!</p>'
 
 
 def test_render_attribute_escaping_prevents_breakout():
@@ -75,7 +75,7 @@ def test_render_document_multiple_blocks_and_pre():
             RawHTMLNode('<div>raw</div>'),
         ]
     )
-    expect = '\t<h1>Title</h1>\n\n\t<p>Paragraph</p>\n\n<pre>code\nblock</pre>\n\n<div>raw</div>'
+    expect = '<h1>Title</h1>\n\n<p>Paragraph</p>\n\n<pre>code\nblock</pre>\n\n<div>raw</div>'
     assert renderer.render(doc) == expect
 
 
@@ -85,20 +85,20 @@ def test_render_document_without_indent():
     assert renderer.render(doc) == '<p>No tab</p>'
 
 
-def test_render_document_custom_separators_and_table_other_child():
+def test_render_document_custom_separators_fragment_and_table_other_child():
     renderer = HTMLRenderer()
     doc = Document(
         children=[
             Element(tag='h2', children=[TextNode('Head')]),
-            Element(tag='p', children=[TextNode('Body')]),
+            Fragment(children=[TextNode('Intro:'), Element(tag='strong', children=[TextNode('ok')])]),
         ],
         separators=['\n\n\n\n'],
     )
-    assert renderer.render(doc) == '\t<h2>Head</h2>\n\n\n\n\t<p>Body</p>'
+    assert renderer.render(doc) == '<h2>Head</h2>\n\n\n\nIntro:<strong>ok</strong>'
 
     # Non-standard child directly inside table falls back cleanly
     tbl = Element(tag='table', children=[RawHTMLNode('<!-- note -->')])
-    assert renderer.render(tbl, depth=1) == '<table>\n\t<!-- note -->\n\t</table>'
+    assert renderer.render(tbl, depth=0) == '<table>\n\t<!-- note -->\n</table>'
 
 
 def test_renderer_invalid_html_type():

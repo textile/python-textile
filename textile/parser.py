@@ -9,6 +9,7 @@ from nh3 import clean as nh3_clean
 from textile.ast import (
     Document,
     Element,
+    Fragment,
     HTMLRenderer,
     HTMLType,
     Node,
@@ -89,6 +90,10 @@ _RAW_HTML_BLOCK_RE = re.compile(
     r'^<(p|blockquote|div|form|table|ul|ol|dl|h[1-6])(?:\s[^>]*)?>.*</\1>$',
     flags=re.DOTALL | re.IGNORECASE,
 )
+_RAW_HTML_TAG_LINE_RE = re.compile(
+    r'^</?(?:div|section|article|aside|header|footer|nav|main|figure|figcaption|blockquote|form|table|hr)(?:\s[^<>]*)?/?>\s*$',
+    flags=re.IGNORECASE,
+)
 
 
 def _escape_pre_text(text: str) -> str:
@@ -103,7 +108,7 @@ def _escape_raw_pre_body(body: str) -> str:
         if m.start() > pos:
             out.append(_escape_pre_text(body[pos : m.start()]))
         out.append(m.group(1))
-        out.append(escape_text(m.group(2)))
+        out.append(_escape_pre_text(m.group(2)))
         out.append(m.group(3))
         pos = m.end()
     if pos < len(body):
@@ -161,12 +166,12 @@ class TextileParser:
         self.renderer = HTMLRenderer(
             html_type=html_type,
             sort_attributes=True,
-            self_closing_voids=True,
         )
         self.inline_parser = InlineParser(
             restricted=restricted,
             noimage=noimage,
             get_sizes=get_sizes,
+            html_type=html_type,
             rel=rel,
             max_span_depth=max_span_depth,
             url_refs=self.url_refs,
@@ -182,7 +187,8 @@ class TextileParser:
         html = self.renderer.render(self.parse_to_ast(text))
         if sanitize:
             html = nh3_clean(html)
-            html = re.sub(r'<br\s*/?>(?!\n)', '<br />\n', html)
+            br_tag = '<br />\n' if self.html_type == 'xhtml' else '<br>\n'
+            html = re.sub(r'<br\s*/?>(?!\n)', br_tag, html)
         return html
 
     def _extract_url_refs(self, text: str) -> str:
@@ -324,7 +330,9 @@ class TextileParser:
                 append_nodes([RawHTMLNode(f'<pre{pre_attrs}>{pre_body}</pre>')])
             elif not self.restricted and _RAW_COMMENT_BLOCK_RE.match(chunk):
                 append_nodes([RawHTMLNode(chunk)])
-            elif not self.restricted and _RAW_HTML_BLOCK_RE.match(chunk):
+            elif not self.restricted and (
+                _RAW_HTML_BLOCK_RE.match(chunk) or _RAW_HTML_TAG_LINE_RE.match(chunk)
+            ):
                 rendered_raw = ''.join(self.renderer.render(n) for n in self.parse_inline(chunk))
                 append_nodes([RawHTMLNode(rendered_raw)])
 
@@ -381,7 +389,8 @@ class TextileParser:
 
             # 9. Default fallback: plain paragraph `<p>` (checking for an embedded list)
             else:
-                append_nodes(self._parse_paragraph_or_embedded_list(chunk, ol_starts))
+                para_nodes, para_seps = self._parse_paragraph_or_embedded_list(chunk, ol_starts)
+                append_nodes(para_nodes, para_seps)
 
         # Close any extended (`..`) block that stayed open through end-of-document
         if active_ext is not None:
@@ -407,8 +416,13 @@ class TextileParser:
         self,
         chunk: str,
         ol_starts: dict[int, int],
-    ) -> list[Node]:
-        """Parse a paragraph chunk, splitting out any embedded list starting mid-chunk."""
+    ) -> tuple[list[Node], list[str] | None]:
+        """Parse a paragraph chunk, splitting out any embedded list starting mid-chunk.
+
+        Matches php-textile: when text is immediately followed by a list with no blank
+        line, the preceding text is emitted unwrapped as a :class:`Fragment` followed
+        by the list :class:`Element` sibling separated by a single newline.
+        """
         if not self.lite and '\n' in chunk:
             lines = chunk.split('\n')
             for idx in range(1, len(lines)):
@@ -421,15 +435,10 @@ class TextileParser:
                         restricted=self.restricted,
                         ol_starts=ol_starts,
                     )
-                    children = self.parse_inline(before_text)
-                    children.append(RawHTMLNode('\n'))
-                    for ln in list_nodes:
-                        transformed_ln = self.glyph_transformer.transform(ln)
-                        children.append(
-                            RawHTMLNode(f'\t{self.renderer.render(transformed_ln, depth=1)}')
-                        )
-                    return [Element(tag='p', children=children)]
-        return [Element(tag='p', children=self.parse_inline(chunk))]
+                    lead = Fragment(children=self.parse_inline(before_text))
+                    out_nodes: list[Node] = [lead, *list_nodes]
+                    return out_nodes, ['\n'] * (len(out_nodes) - 1)
+        return [Element(tag='p', children=self.parse_inline(chunk))], None
 
     def parse_inline(self, text: str) -> list[Node]:
         """Parse inline Textile formatting, links, images, and line breaks."""

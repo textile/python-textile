@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from urllib.parse import quote, unquote, urlparse, urlsplit, urlunsplit
 
-from textile.ast import Element, Node, RawHTMLNode, TextNode, escape_text
+from textile.ast import Element, HTMLType, Node, RawHTMLNode, TextNode, escape_text
 from textile.attributes import parse_block_attributes
 from textile.utils import getimagesize
 
@@ -32,7 +32,7 @@ SPAN_MARKERS: tuple[tuple[str, str], ...] = (
 
 _PUNCT_CHARS: frozenset[str] = frozenset('.,"\'?!;:‹›«»„“”‚‘’')
 _PRE_BOUNDARY_CHARS: frozenset[str] = _PUNCT_CHARS | frozenset(' \t\n\r>([{')
-_TAIL_BOUNDARY_CHARS: frozenset[str] = _PUNCT_CHARS | frozenset(' \t\n\r<)]}')
+_TAIL_BOUNDARY_CHARS: frozenset[str] = _PUNCT_CHARS | frozenset(' \t\n\r<[)]}')
 _URL_TRAILING_PUNCT: frozenset[str] = frozenset('.,;:!?\'")]')
 _CLOSING_HTML_TAG_SUFFIX_RE = re.compile(r'^(?P<url>.*)(?P<tag></[a-zA-Z]+)$')
 _IPV6_HOST_RE = re.compile(r'^[a-zA-Z][a-zA-Z0-9+.-]*://(?:[^@/\s]+@)?\[[0-9a-fA-F:.]+\]$')
@@ -176,6 +176,7 @@ class InlineParser:
         restricted: bool = False,
         noimage: bool = False,
         get_sizes: bool = False,
+        html_type: HTMLType = 'xhtml',
         rel: str = '',
         max_span_depth: int = 5,
         url_refs: dict[str, str] | None = None,
@@ -183,6 +184,7 @@ class InlineParser:
         self.restricted = restricted
         self.noimage = noimage
         self.get_sizes = get_sizes
+        self.html_type = html_type
         self.rel = rel
         self.max_span_depth = max_span_depth
         self.url_refs: dict[str, str] = url_refs if url_refs is not None else {}
@@ -247,7 +249,11 @@ class InlineParser:
                         flush()
                         tag_name = prot_match.group(1)
                         tag_attrs = prot_match.group('attrs')
-                        tag_body = escape_text(prot_match.group('body'))
+                        tag_body = (
+                            escape_text(prot_match.group('body'))
+                            .replace("'", '&#39;')
+                            .replace('"', '&quot;')
+                        )
                         nodes.append(RawHTMLNode(f'<{tag_name}{tag_attrs}>{tag_body}</{tag_name}>'))
                         i = prot_match.end()
                         continue
@@ -256,8 +262,16 @@ class InlineParser:
                 raw_tag_match = _RAW_HTML_TAG_RE.match(text, i)
                 if raw_tag_match:
                     flush()
-                    nodes.append(RawHTMLNode(raw_tag_match.group(0)))
-                    i = raw_tag_match.end()
+                    raw_tag = raw_tag_match.group(0)
+                    next_i = raw_tag_match.end()
+                    if raw_tag.lower() in ('<br>', '<br/>', '<br />'):
+                        br_out = '<br />' if self.html_type == 'xhtml' else '<br>'
+                        if next_i < n:
+                            br_out = f'{br_out}\n'
+                        nodes.append(RawHTMLNode(br_out))
+                    else:
+                        nodes.append(RawHTMLNode(raw_tag))
+                    i = next_i
                     continue
 
             # 1. Inline no-textile: ==...==
@@ -378,9 +392,14 @@ class InlineParser:
             close = text.find('@', search_from)
             if close == -1:
                 return None
-            if close > content_start and self._is_close_boundary(text, close + 1):
+            if (close > content_start or (close == pos + 1 and not attrs)) and self._is_close_boundary(
+                text, close + 1
+            ):
                 code_text = text[content_start:close]
-                return Element(tag='code', attributes=attrs, children=[TextNode(code_text)]), close + 1
+                if not code_text:
+                    return Element(tag='code', attributes=attrs), close + 1
+                escaped = escape_text(code_text).replace("'", '&#39;').replace('"', '&quot;')
+                return Element(tag='code', attributes=attrs, children=[RawHTMLNode(escaped)]), close + 1
             search_from = close + 1
 
     def _try_link(
@@ -492,7 +511,13 @@ class InlineParser:
 
         img_attrs: dict[str, str] = {}
         if align:
-            img_attrs['align'] = align
+            if self.html_type == 'html5':
+                existing_cls = attrs.get('class', '')
+                align_cls = f'align-{align}'
+                attrs = dict(attrs)
+                attrs['class'] = f'{existing_cls} {align_cls}'.strip()
+            else:
+                img_attrs['align'] = align
         img_attrs.update(attrs)
         img_attrs['alt'] = alt
         img_attrs['src'] = src

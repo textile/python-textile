@@ -73,7 +73,11 @@ def test_inline_code_and_notextile():
     assert _render_inline('unclosed @code here @more') == 'unclosed @code here @more'
     assert _render_inline('foo@bar@baz') == 'foo@bar@baz'
     assert _render_inline('@a@b c@') == '<code>a@b c</code>'
-    assert _render_inline('@@') == '@@'
+    assert _render_inline('@@') == '<code></code>'
+    assert _render_inline('@a \'b\' "c"@') == '<code>a &#39;b&#39; &quot;c&quot;</code>'
+    assert _render_inline('a <br />b') == 'a <br />\nb'
+    assert _render_inline('a <br />') == 'a <br />'
+    assert _render_inline('!>pic.png!', html_type='html5') == '<img class="align-right" alt="" src="pic.png" />'
 
     assert _render_inline('==<em>raw</em>==') == '<em>raw</em>'
     assert _render_inline('==<em>raw</em>==', restricted=True) == '&lt;em&gt;raw&lt;/em&gt;'
@@ -202,7 +206,7 @@ def test_url_reference_definitions_via_parser():
     )
     html = parser.parse(text)
     assert html == (
-        '\t<p>Visit <a href="https://www.python.org">Python</a> and see '
+        '<p>Visit <a href="https://www.python.org">Python</a> and see '
         '<a href="https://www.python.org"><img alt="" src="/static/logo.png" /></a>.</p>'
     )
 
@@ -212,7 +216,7 @@ def test_url_reference_definitions_via_parser():
     # Restricted parser ignores non-allowed URL ref schemes (e.g. file://)
     restricted_parser = TextileParser(restricted=True)
     assert restricted_parser.parse('"Local":doc\n\n[doc]file:///etc/passwd') == (
-        '\t<p><a href="doc">Local</a></p>\n\n\t<p>[doc]file:///etc/passwd</p>'
+        '<p><a href="doc">Local</a></p>\n\n<p>[doc]file:///etc/passwd</p>'
     )
 
 
@@ -236,4 +240,4 @@ def test_inline_linear_time_on_redos_payloads():
         result = parser.parse(payload)
         dt = time.perf_counter() - t0
         assert dt < limit
-        assert result.startswith('\t<p>')
+        assert result.startswith('<p>')

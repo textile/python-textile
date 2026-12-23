@@ -25,45 +25,6 @@ VOID_ELEMENTS: frozenset[str] = frozenset({
     'wbr',
 })
 
-BLOCK_ELEMENTS: frozenset[str] = frozenset({
-    'address',
-    'article',
-    'aside',
-    'blockquote',
-    'dd',
-    'div',
-    'dl',
-    'dt',
-    'fieldset',
-    'figcaption',
-    'figure',
-    'footer',
-    'form',
-    'h1',
-    'h2',
-    'h3',
-    'h4',
-    'h5',
-    'h6',
-    'header',
-    'hr',
-    'li',
-    'main',
-    'nav',
-    'ol',
-    'p',
-    'pre',
-    'section',
-    'table',
-    'tbody',
-    'td',
-    'tfoot',
-    'th',
-    'thead',
-    'tr',
-    'ul',
-})
-
 
 def escape_text(text: str) -> str:
     """Escape HTML special characters in text content."""
@@ -122,6 +83,13 @@ class Element:
 
 
 @dataclass(slots=True)
+class Fragment:
+    """Unwrapped sequence of inline or block AST nodes rendered consecutively."""
+
+    children: list[Node] = field(default_factory=list)
+
+
+@dataclass(slots=True)
 class Document:
     """Root AST node containing top-level blocks and optional inter-block separators."""
 
@@ -129,7 +97,7 @@ class Document:
     separators: list[str] | None = None
 
 
-Node = Document | Element | TextNode | RawHTMLNode
+Node = Document | Fragment | Element | TextNode | RawHTMLNode
 
 _LIST_CONTAINER_TAGS: frozenset[str] = frozenset({'ul', 'ol', 'dl'})
 _LIST_ITEM_TAGS: frozenset[str] = frozenset({'li', 'dt', 'dd'})
@@ -168,10 +136,7 @@ class HTMLRenderer:
         """Render an AST node (and its subtree) into HTML."""
         match node:
             case Document(children=children, separators=separators):
-                rendered_blocks: list[str] = []
-                for child in children:
-                    prefix = self.indent if self._should_indent_top_level(child) else ''
-                    rendered_blocks.append(f'{prefix}{self.render(child, depth=1 if prefix else 0)}')
+                rendered_blocks = [self.render(child, depth=0) for child in children]
                 if separators and len(separators) == len(rendered_blocks) - 1:
                     parts: list[str] = []
                     for idx, block_html in enumerate(rendered_blocks):
@@ -180,6 +145,9 @@ class HTMLRenderer:
                             parts.append(separators[idx])
                     return ''.join(parts)
                 return '\n\n'.join(rendered_blocks)
+
+            case Fragment(children=children):
+                return ''.join(self.render(child, depth=depth) for child in children)
 
             case TextNode(text=text):
                 return escape_text(text)
@@ -241,21 +209,22 @@ class HTMLRenderer:
 
         if tag == 'table':
             lines = [f'<{tag}{attr_str}>']
+            section_indent = self.indent * (depth + 1)
+            row_indent = self.indent * (depth + 2)
             for child in children:
                 if isinstance(child, Element) and child.tag in ('caption', 'colgroup', *_TABLE_SECTION_TAGS):
-                    lines.append(f'{base_indent}{self.render(child, depth=depth)}')
+                    lines.append(f'{section_indent}{self.render(child, depth=depth + 1)}')
                 elif isinstance(child, Element) and child.tag == 'tr':
-                    lines.append(f'{self.indent * (depth + 1)}{self.render(child, depth=depth + 1)}')
+                    lines.append(f'{row_indent}{self.render(child, depth=depth + 2)}')
                 else:
-                    lines.append(f'{base_indent}{self.render(child, depth=depth)}')
+                    lines.append(f'{section_indent}{self.render(child, depth=depth + 1)}')
             lines.append(f'{base_indent}</{tag}>')
             return '\n'.join(lines)
 
         if tag == 'colgroup':
             lines = [f'<{tag}{attr_str}>']
-            col_indent = self.indent * (depth + 1)
             for child in children:
-                lines.append(f'{col_indent}{self.render(child, depth=depth + 1)}')
+                lines.append(f'{base_indent}{self.render(child, depth=depth)}')
             lines.append(f'{base_indent}</{tag}>')
             return '\n'.join(lines)
 
@@ -275,13 +244,13 @@ class HTMLRenderer:
             lines.append(f'{base_indent}</{tag}>')
             return '\n'.join(lines)
 
-        return None
+        if tag in ('td', 'th'):
+            parts = []
+            for child in children:
+                if isinstance(child, Element) and child.tag in _LIST_CONTAINER_TAGS:
+                    parts.append(self.render(child, depth=0))
+                else:
+                    parts.append(self.render(child, depth=depth + 1))
+            return f'<{tag}{attr_str}>{"".join(parts)}</{tag}>'
 
-    def _should_indent_top_level(self, node: Node) -> bool:
-        """Return whether a top-level document child should receive block indentation."""
-        return (
-            bool(self.indent)
-            and isinstance(node, Element)
-            and node.tag in BLOCK_ELEMENTS
-            and node.tag != 'pre'
-        )
+        return None

@@ -14,7 +14,7 @@ _LIST_ITEM_RE = re.compile(
     rf'^(?P<markers>[#*;:]+)(?P<start>_|\d+)?(?P<atts>{_ATTR_BLOCK})[ .](?P<content>.*)$'
 )
 _REDCLOTH_DL_RE = re.compile(
-    rf'^-(?P<atts>{_ATTR_BLOCK})[ .](?P<term>.+?)\s*:=(?P<defn>.*)$'
+    rf'^-(?P<atts>{_ATTR_BLOCK})[ .](?P<term>.*?)\s*:=(?P<defn>.*)$'
 )
 
 
@@ -87,14 +87,20 @@ def _parse_redcloth_dl(
         term = match.group('term').strip()
         defn = match.group('defn').strip()
 
+        if not term and not defn:
+            i += 1
+            continue
+
         dt_attrs = parse_block_attributes(raw_atts, restricted=restricted)
         dl.children.append(Element(tag='dt', attributes=dt_attrs, children=parse_inline(term)))
 
         # Multiline definition or consecutive <dt>: `- term :=\n...`
+        multiline_block = False
         if not defn:
             if i + 1 < n and _REDCLOTH_DL_RE.match(lines[i + 1]):
                 i += 1
                 continue
+            multiline_block = True
             def_lines: list[str] = []
             i += 1
             while i < n:
@@ -123,7 +129,10 @@ def _parse_redcloth_dl(
                 i += 1
             defn_text = '\n'.join(def_lines).strip()
 
-        dl.children.append(Element(tag='dd', children=parse_inline(defn_text)))
+        dd_children = parse_inline(defn_text)
+        if multiline_block:
+            dd_children = [Element(tag='p', children=dd_children)]
+        dl.children.append(Element(tag='dd', children=dd_children))
 
     return dl
 

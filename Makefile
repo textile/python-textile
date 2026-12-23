@@ -3,7 +3,7 @@ clean:
 	$(RM) -r ./dist ./build
 
 generate_pypi_README:
-	${VIRTUAL_ENV}/bin/pytextile README.textile | sed -e 's/^\t//' > README.txt
+	${VIRTUAL_ENV}/bin/pytextile README.textile > README.txt
 
 build: generate_pypi_README
 	python -m build

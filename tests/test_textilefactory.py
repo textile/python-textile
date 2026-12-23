@@ -5,17 +5,17 @@ import pytest
 def test_TextileFactory():
     f = textilefactory.TextileFactory()
     result = f.process("some text here")
-    expect = '\t<p>some text here</p>'
+    expect = '<p>some text here</p>'
     assert result == expect
 
     f = textilefactory.TextileFactory(restricted=True)
     result = f.process("more text here")
-    expect = '\t<p>more text here</p>'
+    expect = '<p>more text here</p>'
     assert result == expect
 
     f = textilefactory.TextileFactory(noimage=True)
     result = f.process("this covers a partial branch.")
-    expect = '\t<p>this covers a partial branch.</p>'
+    expect = '<p>this covers a partial branch.</p>'
     assert result == expect
 
     # Certain parameter values are not permitted because they are illogical:

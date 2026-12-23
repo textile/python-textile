@@ -17,17 +17,17 @@ def test_unordered_and_nested_lists():
     )
     html = parser.parse(text)
     assert html == (
-        '\t<ul class="nav">\n'
-        '\t\t<li>First\n'
+        '<ul class="nav">\n'
+        '\t<li>First\n'
+        '\t<ul>\n'
+        '\t\t<li>Nested A\n'
         '\t\t<ul>\n'
-        '\t\t\t<li>Nested A\n'
-        '\t\t\t<ul>\n'
-        '\t\t\t\t<li>Deep</li>\n'
-        '\t\t\t</ul></li>\n'
-        '\t\t\t<li>Nested B</li>\n'
+        '\t\t\t<li>Deep</li>\n'
         '\t\t</ul></li>\n'
-        '\t\t<li class="active">Second<br />\ncontinued line</li>\n'
-        '\t</ul>'
+        '\t\t<li>Nested B</li>\n'
+        '\t</ul></li>\n'
+        '\t<li class="active">Second<br />\ncontinued line</li>\n'
+        '</ul>'
     )
 
 
@@ -45,35 +45,35 @@ def test_ordered_lists_start_continuation_and_type_switch():
     )
     html = parser.parse(text)
     assert html == (
-        '\t<ol start="5">\n\t\t<li>Five</li>\n\t\t<li>Six</li>\n\t</ol>\n\n'
-        '\t<ul>\n\t\t<li>Bullet at level 1\n\t\t<ol>\n\t\t\t<li>Nested ordered</li>\n\t\t</ol></li>\n\t</ul>\n\n'
-        '\t<ol start="7">\n\t\t<li>Continued</li>\n\t\t<li>Next</li>\n\t</ol>\n\n'
-        '\t<ol class="hdr" id="list2">\n\t\t<li>Headered</li>\n\t</ol>'
+        '<ol start="5">\n\t<li>Five</li>\n\t<li>Six</li>\n</ol>\n\n'
+        '<ul>\n\t<li>Bullet at level 1\n\t<ol>\n\t\t<li>Nested ordered</li>\n\t</ol></li>\n</ul>\n\n'
+        '<ol start="7">\n\t<li>Continued</li>\n\t<li>Next</li>\n</ol>\n\n'
+        '<ol class="hdr" id="list2">\n\t<li>Headered</li>\n</ol>'
     )
 
     # Standalone #_ with no prior ol sets start="1", and attribute-only #_./#5. headers work
     fresh = TextileParser()
-    assert fresh.parse('#_ First') == '\t<ol start="1">\n\t\t<li>First</li>\n\t</ol>'
-    assert fresh.parse('#_.\n# First') == '\t<ol start="1">\n\t\t<li>First</li>\n\t</ol>'
-    assert fresh.parse('#4.\n# Four') == '\t<ol start="4">\n\t\t<li>Four</li>\n\t</ol>'
-    assert fresh.parse('*.\n* Bullet') == '\t<ul>\n\t\t<li>Bullet</li>\n\t</ul>'
+    assert fresh.parse('#_ First') == '<ol start="1">\n\t<li>First</li>\n</ol>'
+    assert fresh.parse('#_.\n# First') == '<ol start="1">\n\t<li>First</li>\n</ol>'
+    assert fresh.parse('#4.\n# Four') == '<ol start="4">\n\t<li>Four</li>\n</ol>'
+    assert fresh.parse('*.\n* Bullet') == '<ul>\n\t<li>Bullet</li>\n</ul>'
     # `*123 test*` is inline strong, not a list
-    assert fresh.parse('*123 test*') == '\t<p><strong>123 test</strong></p>'
+    assert fresh.parse('*123 test*') == '<p><strong>123 test</strong></p>'
 
 
 def test_definition_lists_standard_and_redcloth():
     parser = TextileParser()
     std_dl = ';(terms) Term 1\n: Def *one*\n: Def two\n;; Subterm\n:: Subdef'
     assert parser.parse(std_dl) == (
-        '\t<dl class="terms">\n'
-        '\t\t<dt>Term 1</dt>\n'
-        '\t\t<dd>Def <strong>one</strong></dd>\n'
-        '\t\t<dd>Def two\n'
-        '\t\t<dl>\n'
-        '\t\t\t<dt>Subterm</dt>\n'
-        '\t\t\t<dd>Subdef</dd>\n'
-        '\t\t</dl></dd>\n'
-        '\t</dl>'
+        '<dl class="terms">\n'
+        '\t<dt>Term 1</dt>\n'
+        '\t<dd>Def <strong>one</strong></dd>\n'
+        '\t<dd>Def two\n'
+        '\t<dl>\n'
+        '\t\t<dt>Subterm</dt>\n'
+        '\t\t<dd>Subdef</dd>\n'
+        '\t</dl></dd>\n'
+        '</dl>'
     )
 
     redcloth_dl = (
@@ -94,21 +94,21 @@ def test_definition_lists_standard_and_redcloth():
         'EOF body'
     )
     assert parser.parse(redcloth_dl) == (
-        '\t<dl>\n'
-        '\t\t<dt class="cls">Coffee</dt>\n'
-        '\t\t<dd>Hot beverage</dd>\n'
-        '\t\t<dt>Tea</dt>\n'
-        '\t\t<dd>Line one<br />\nLine two</dd>\n'
-        '\t\t<dt>TermA</dt>\n'
-        '\t\t<dt>TermB</dt>\n'
-        '\t\t<dd>Shared def</dd>\n'
-        '\t\t<dt>EmptyEnd</dt>\n'
-        '\t\t<dd>Body</dd>\n'
-        '\t\t<dt>InlineMulti</dt>\n'
-        '\t\t<dd>First line<br />\nSecond line</dd>\n'
-        '\t\t<dt>Unclosed</dt>\n'
-        '\t\t<dd><span class="caps">EOF</span> body</dd>\n'
-        '\t</dl>'
+        '<dl>\n'
+        '\t<dt class="cls">Coffee</dt>\n'
+        '\t<dd>Hot beverage</dd>\n'
+        '\t<dt>Tea</dt>\n'
+        '\t<dd><p>Line one<br />\nLine two</p></dd>\n'
+        '\t<dt>TermA</dt>\n'
+        '\t<dt>TermB</dt>\n'
+        '\t<dd>Shared def</dd>\n'
+        '\t<dt>EmptyEnd</dt>\n'
+        '\t<dd><p>Body</p></dd>\n'
+        '\t<dt>InlineMulti</dt>\n'
+        '\t<dd>First line<br />\nSecond line</dd>\n'
+        '\t<dt>Unclosed</dt>\n'
+        '\t<dd><p><span class="caps">EOF</span> body</p></dd>\n'
+        '</dl>'
     )
 
 
@@ -129,7 +129,7 @@ def test_simple_table_and_row_attributes():
     parser = TextileParser()
     text = '(rowclass). |*one*|two|\n|a|b|'
     assert parser.parse(text) == (
-        '\t<table>\n'
+        '<table>\n'
         '\t\t<tr class="rowclass">\n'
         '\t\t\t<td><strong>one</strong></td>\n'
         '\t\t\t<td>two</td>\n'
@@ -138,7 +138,7 @@ def test_simple_table_and_row_attributes():
         '\t\t\t<td>a</td>\n'
         '\t\t\t<td>b</td>\n'
         '\t\t</tr>\n'
-        '\t</table>'
+        '</table>'
     )
 
 
@@ -165,7 +165,7 @@ def test_full_table_caption_colgroup_rowgroups_spans_and_multiline():
     html = parser.parse(text)
     assert '<table id="dvds" style="border:1px;" summary="Film list">' in html
     assert '<caption class="cap">Films</caption>' in html
-    assert '<colgroup span="2" width="100">\n\t\t<col width="200" />\n\t\t<col />\n\t</colgroup>' in html
+    assert '<colgroup span="2" width="100">\n\t<col width="200" />\n\t<col />\n\t</colgroup>' in html
     assert '<colgroup span="3" width="80">\n\t</colgroup>' in html
     assert '<colgroup>\n\t</colgroup>' in html
     assert '<thead>\n\t\t<tr>\n\t\t\t<th>Title </th>\n\t\t\t<th>Year </th>\n\t\t</tr>\n\t</thead>' in html
@@ -184,7 +184,7 @@ def test_table_restricted_mode_strips_styles_keeps_alignment():
         '|~. bottom|{background:red}. plain|'
     )
     assert parser.parse(text) == (
-        '\t<table>\n'
+        '<table>\n'
         '\t<caption>Caption</caption>\n'
         '\t\t<tr>\n'
         '\t\t\t<th>header</th>\n'
@@ -197,7 +197,7 @@ def test_table_restricted_mode_strips_styles_keeps_alignment():
         '\t\t\t<td style="vertical-align:bottom;">bottom</td>\n'
         '\t\t\t<td>plain</td>\n'
         '\t\t</tr>\n'
-        '\t</table>'
+        '</table>'
     )
 
 
@@ -235,5 +235,5 @@ def test_table_helpers_and_edge_cases():
 
 def test_lite_mode_skips_lists_and_tables():
     parser = TextileParser(lite=True)
-    assert parser.parse('* one\n* two') == '\t<p>* one<br />\n* two</p>'
-    assert parser.parse('|a|b|') == '\t<p>|a|b|</p>'
+    assert parser.parse('* one\n* two') == '<p>* one<br />\n* two</p>'
+    assert parser.parse('|a|b|') == '<p>|a|b|</p>'

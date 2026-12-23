@@ -4,20 +4,20 @@ import textile
 
 def test_github_issue_16():
     result = textile.textile('"$":http://google.com "$":https://google.com "$":mailto:blackhole@sun.comet')
-    expect = '\t<p><a href="http://google.com">google.com</a> <a href="https://google.com">google.com</a> <a href="mailto:blackhole%40sun.comet">blackhole@sun.comet</a></p>'
+    expect = '<p><a href="http://google.com">google.com</a> <a href="https://google.com">google.com</a> <a href="mailto:blackhole%40sun.comet">blackhole@sun.comet</a></p>'
     assert result == expect
 
 
 def test_github_issue_17():
     result = textile.textile('!http://www.ox.ac.uk/favicon.ico!')
-    expect = '\t<p><img alt="" src="http://www.ox.ac.uk/favicon.ico" /></p>'
+    expect = '<p><img alt="" src="http://www.ox.ac.uk/favicon.ico" /></p>'
     assert result == expect
 
 
 def test_github_issue_20():
     text = 'This is a link to a ["Wikipedia article about Textile":http://en.wikipedia.org/wiki/Textile_(markup_language)].'
     result = textile.textile(text)
-    expect = '\t<p>This is a link to a <a href="http://en.wikipedia.org/wiki/Textile_%28markup_language%29">Wikipedia article about Textile</a>.</p>'
+    expect = '<p>This is a link to a <a href="http://en.wikipedia.org/wiki/Textile_%28markup_language%29">Wikipedia article about Textile</a>.</p>'
     assert result == expect
 
 
@@ -30,14 +30,14 @@ bc. '''
   bar
 </foo>''')
     result = textile.textile(text)
-    expect = '\t<h1>xml example</h1>\n\n<pre><code>\n&lt;foo&gt;\n  bar\n&lt;/foo&gt;</code></pre>'
+    expect = '<h1>xml example</h1>\n\n<pre><code>\n&lt;foo&gt;\n  bar\n&lt;/foo&gt;</code></pre>'
     assert result == expect
 
 
 def test_github_issue_22():
     text = '''_(artist-name)Ty Segall_’s'''
     result = textile.textile(text)
-    expect = '\t<p><em class="artist-name">Ty Segall</em>’s</p>'
+    expect = '<p><em class="artist-name">Ty Segall</em>’s</p>'
     assert result == expect
 
 
@@ -51,7 +51,7 @@ def test_github_issue_26():
 def test_github_issue_27():
     test = """* Folders with ":" in their names are displayed with a forward slash "/" instead. (Filed as "#4581709":/test/link, which was considered "normal behaviour" - quote: "Please note that Finder presents the 'Carbon filesystem' view, regardless of the underlying filesystem.")"""
     result = textile.textile(test)
-    expect = """\t<ul>\n\t\t<li>Folders with &#8220;:&#8221; in their names are displayed with a forward slash &#8220;/&#8221; instead. (Filed as <a href="/test/link">#4581709</a>, which was considered &#8220;normal behaviour&#8221; &#8211; quote: &#8220;Please note that Finder presents the &#8216;Carbon filesystem&#8217; view, regardless of the underlying filesystem.&#8221;)</li>\n\t</ul>"""
+    expect = """<ul>\n\t<li>Folders with &#8220;:&#8221; in their names are displayed with a forward slash &#8220;/&#8221; instead. (Filed as <a href="/test/link">#4581709</a>, which was considered &#8220;normal behaviour&#8221; &#8211; quote: &#8220;Please note that Finder presents the &#8216;Carbon filesystem&#8217; view, regardless of the underlying filesystem.&#8221;)</li>\n</ul>"""
     assert result == expect
 
 
@@ -71,7 +71,7 @@ def parseWapProfile(self, url):
 
 Of course there's a lot more error handling to do (and useful data to glean off the "XML":XML), but being able to cut through all the usual parsing crap is immensely gratifying."""
     result = textile.textile(test)
-    expect = ("""\t<p>So here I am porting my ancient <a href="newspipe">newspipe</a> <a href="blog/2006/09/30/0950">front-end</a> to <a href="Snakelets">Snakelets</a> and <a href="Python">Python</a>, and I&#8217;ve just trimmed down over 20 lines of <a href="PHP"><span class="caps">PHP</span></a> down to essentially one line of <a href="BeautifulSoup">BeautifulSoup</a> retrieval:</p>
+    expect = ("""<p>So here I am porting my ancient <a href="newspipe">newspipe</a> <a href="blog/2006/09/30/0950">front-end</a> to <a href="Snakelets">Snakelets</a> and <a href="Python">Python</a>, and I&#8217;ve just trimmed down over 20 lines of <a href="PHP"><span class="caps">PHP</span></a> down to essentially one line of <a href="BeautifulSoup">BeautifulSoup</a> retrieval:</p>
 
 <pre>
 def parseWapProfile(self, url):
@@ -84,46 +84,46 @@ def parseWapProfile(self, url):
   return {&quot;width&quot;: width, &quot;height&quot;: height}
 </pre>
 
-\t<p>Of course there&#8217;s a lot more error handling to do (and useful data to glean off the <a href="XML"><span class="caps">XML</span></a>), but being able to cut through all the usual parsing crap is immensely gratifying.</p>""")
+<p>Of course there&#8217;s a lot more error handling to do (and useful data to glean off the <a href="XML"><span class="caps">XML</span></a>), but being able to cut through all the usual parsing crap is immensely gratifying.</p>""")
     assert result == expect
 
 
 def test_github_issue_30():
     text = '"Tëxtíle (Tëxtíle)":http://lala.com'
     result = textile.textile(text)
-    expect = '\t<p><a href="http://lala.com" title="Tëxtíle">Tëxtíle</a></p>'
+    expect = '<p><a href="http://lala.com" title="Tëxtíle">Tëxtíle</a></p>'
     assert result == expect
 
     text = '!http://lala.com/lol.gif(♡ imáges)!'
     result = textile.textile(text)
-    expect = '\t<p><img alt="♡ imáges" src="http://lala.com/lol.gif" title="♡ imáges" /></p>'
+    expect = '<p><img alt="♡ imáges" src="http://lala.com/lol.gif" title="♡ imáges" /></p>'
     assert result == expect
 
 
 def test_github_issue_36():
     text = '"Chögyam Trungpa":https://www.google.com/search?q=Chögyam+Trungpa'
     result = textile.textile(text)
-    expect = '\t<p><a href="https://www.google.com/search?q=Chögyam+Trungpa">Chögyam Trungpa</a></p>'
+    expect = '<p><a href="https://www.google.com/search?q=Chögyam+Trungpa">Chögyam Trungpa</a></p>'
     assert result == expect
 
 
 def test_github_issue_37():
     text = '# xxx\n# yyy\n*blah*'
     result = textile.textile(text)
-    expect = '\t<ol>\n\t\t<li>xxx</li>\n\t\t<li>yyy<br />\n<strong>blah</strong></li>\n\t</ol>'
+    expect = '<ol>\n\t<li>xxx</li>\n\t<li>yyy<br />\n<strong>blah</strong></li>\n</ol>'
     assert result == expect
 
     text = '*Highlights*\n\n* UNITEK Y-3705A Type-C Universal DockingStation Pro\n* USB3.0/RJ45/EARPHONE/MICROPHONE/HDMI 6 PORT HUB 1.2m Data Cable 5V 4A Power Adaptor\n*\n* Dimensions: 25cm x 13cm x 9cm\n* Weight: 0.7kg'
     result = textile.textile(text)
-    expect = '''\t<p><strong>Highlights</strong></p>
+    expect = '''<p><strong>Highlights</strong></p>
 
-\t<ul>
-\t\t<li><span class="caps">UNITEK</span> Y-3705A Type-C Universal DockingStation Pro</li>
-\t\t<li>USB3.0/RJ45/EARPHONE/MICROPHONE/HDMI 6 <span class="caps">PORT</span> <span class="caps">HUB</span> 1.2m Data Cable 5V 4A Power Adaptor<br />
+<ul>
+\t<li><span class="caps">UNITEK</span> Y-3705A Type-C Universal DockingStation Pro</li>
+\t<li>USB3.0/RJ45/EARPHONE/MICROPHONE/HDMI 6 <span class="caps">PORT</span> <span class="caps">HUB</span> 1.2m Data Cable 5V 4A Power Adaptor<br />
 *</li>
-\t\t<li>Dimensions: 25cm x 13cm x 9cm</li>
-\t\t<li>Weight: 0.7kg</li>
-\t</ul>'''
+\t<li>Dimensions: 25cm x 13cm x 9cm</li>
+\t<li>Weight: 0.7kg</li>
+</ul>'''
     assert result == expect
 
 
@@ -137,7 +137,7 @@ def test_github_issue_40():
 def test_github_issue_42():
     text = '!./image.png!'
     result = textile.textile(text)
-    expect = '\t<p><img alt="" src="./image.png" /></p>'
+    expect = '<p><img alt="" src="./image.png" /></p>'
     assert result == expect
 
 
@@ -152,7 +152,7 @@ def test_github_issue_45():
     """Incorrect transform unicode url"""
     text = '"test":https://myabstractwiki.ru/index.php/%D0%97%D0%B0%D0%B3%D0%BB%D0%B0%D0%B2%D0%BD%D0%B0%D1%8F_%D1%81%D1%82%D1%80%D0%B0%D0%BD%D0%B8%D1%86%D0%B0'
     result = textile.textile(text)
-    expect = '\t<p><a href="https://myabstractwiki.ru/index.php/%D0%97%D0%B0%D0%B3%D0%BB%D0%B0%D0%B2%D0%BD%D0%B0%D1%8F_%D1%81%D1%82%D1%80%D0%B0%D0%BD%D0%B8%D1%86%D0%B0">test</a></p>'
+    expect = '<p><a href="https://myabstractwiki.ru/index.php/%D0%97%D0%B0%D0%B3%D0%BB%D0%B0%D0%B2%D0%BD%D0%B0%D1%8F_%D1%81%D1%82%D1%80%D0%B0%D0%BD%D0%B8%D1%86%D0%B0">test</a></p>'
     assert result == expect
 
 
@@ -160,9 +160,9 @@ def test_github_issue_46():
     """Key error on mal-formed numbered lists."""
     text = '# test\n### test\n## test'
     expect = (
-        '\t<ol>\n\t\t<li>test\n\t\t<ol>\n\t\t\t<li>test</li>'
-        '\n\t\t</ol>\n\t\t<ol>\n\t\t\t<li>test</li>'
-        '\n\t\t</ol></li>\n\t</ol>'
+        '<ol>\n\t<li>test\n\t<ol>\n\t\t<li>test</li>'
+        '\n\t</ol>\n\t<ol>\n\t\t<li>test</li>'
+        '\n\t</ol></li>\n</ol>'
     )
     result = textile.textile(text)
     assert result == expect
@@ -192,7 +192,7 @@ def test_github_issue_49():
     """Key error on russian hash-route link"""
     s = '"link":https://ru.vuejs.org/v2/guide/components.html#Входные-параметры'
     result = textile.textile(s)
-    expect = '\t<p><a href="https://ru.vuejs.org/v2/guide/components.html#Входные-параметры">link</a></p>'
+    expect = '<p><a href="https://ru.vuejs.org/v2/guide/components.html#Входные-параметры">link</a></p>'
     assert result == expect
 
 
@@ -211,7 +211,7 @@ def test_github_issue_51():
     """Link build with $ sign without "http" prefix broken."""
     test = '"$":www.google.com.br'
     result = textile.textile(test)
-    expect = '\t<p><a href="www.google.com.br">www.google.com.br</a></p>'
+    expect = '<p><a href="www.google.com.br">www.google.com.br</a></p>'
     assert result == expect
 
 
@@ -219,9 +219,9 @@ def test_github_issue_52():
     """Table build without space after aligment raise a AttributeError."""
     test = '|=.First Header |=. Second Header |'
     result = textile.textile(test)
-    expect = ('\t<table>\n\t\t<tr>\n\t\t\t<td>=.First Header '
+    expect = ('<table>\n\t\t<tr>\n\t\t\t<td>=.First Header '
               '</td>\n\t\t\t<td style="text-align:center;">Second Header </td>'
-              '\n\t\t</tr>\n\t</table>')
+              '\n\t\t</tr>\n</table>')
     assert result == expect
 
 
@@ -282,7 +282,7 @@ def test_github_issue_55():
 def test_github_issue_56():
     """Empty description lists do not raise errors"""
     result = textile.textile("- :=\n-")
-    expect = '\t<p>- :=<br />\n-</p>'
+    expect = '<dl>\n</dl>'
     assert result == expect
 
 
@@ -315,9 +315,9 @@ Here is some output!!! "Some" CAPS''')
 
 Back to 10-4 CAPS </code></pre>
 
-\t<p>Some multiline Paragragh</p>
+<p>Some multiline Paragragh</p>
 
-\t<p>Here is some output!!! &#8220;Some&#8221; <span class="caps">CAPS</span></p>'''
+<p>Here is some output!!! &#8220;Some&#8221; <span class="caps">CAPS</span></p>'''
     t = textile.Textile()
     result = t.parse(test)
     assert result == expect
@@ -344,23 +344,23 @@ p.. Last one 'is'
 
 ESCAPED "good" test'''
 
-    expect = '''\t<p>First one &#8216;is&#8217;</p>
+    expect = '''<p>First one &#8216;is&#8217;</p>
 
-\t<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
+<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
 
-\t<p>Second one &#8216;is&#8217;</p>
+<p>Second one &#8216;is&#8217;</p>
 
 
 
-\t<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
+<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
 
-\t<p>Third one &#8216;is&#8217;</p>
+<p>Third one &#8216;is&#8217;</p>
 
-\t<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
+<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
 
-\t<p>Last one &#8216;is&#8217;</p>
+<p>Last one &#8216;is&#8217;</p>
 
-\t<p><span class="caps">ESCAPED</span> &#8220;good&#8221; test</p>'''
+<p><span class="caps">ESCAPED</span> &#8220;good&#8221; test</p>'''
     t = textile.Textile()
     result = t.parse(test)
     assert result == expect
@@ -398,9 +398,9 @@ p.. Last one 'is'
 
 ESCAPED "good" test'''
 
-    expect = '''\t<p>First one &#8216;is&#8217;</p>
+    expect = '''<p>First one &#8216;is&#8217;</p>
 
-\t<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
+<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
 
 <pre><code>{
  First code BLOCK
@@ -408,15 +408,15 @@ ESCAPED "good" test'''
  {&quot;JSON&quot;:&#39;value&#39;}
 }</code></pre>
 
-\t<p>Second one &#8216;is&#8217;</p>
+<p>Second one &#8216;is&#8217;</p>
 
 
 
-\t<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
+<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
 
-\t<p>Third one &#8216;is&#8217;</p>
+<p>Third one &#8216;is&#8217;</p>
 
-\t<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
+<p><span class="caps">ESCAPED</span> &#8220;bad&#8221;</p>
 
 <pre><code>{
  Last code BLOCK
@@ -424,9 +424,9 @@ ESCAPED "good" test'''
  {&quot;JSON&quot;:&#39;value&#39;}
 }</code></pre>
 
-\t<p>Last one &#8216;is&#8217;</p>
+<p>Last one &#8216;is&#8217;</p>
 
-\t<p><span class="caps">ESCAPED</span> &#8220;good&#8221; test</p>'''
+<p><span class="caps">ESCAPED</span> &#8220;good&#8221; test</p>'''
     t = textile.Textile()
     result = t.parse(test)
     assert result == expect
@@ -442,7 +442,7 @@ def test_github_issue_92():
     result = textile.textile(s)
     dt = time.perf_counter() - t0
     assert dt < (10.0 if is_pypy else 2.0)
-    assert result.startswith('\t<p>a *b ')
+    assert result.startswith('<p>a *b ')
 
 
 def test_ghsa_6wqr_ccxj_mm2p():
@@ -455,7 +455,7 @@ def test_ghsa_6wqr_ccxj_mm2p():
     dt = time.perf_counter() - t0
     limit = 5.0 if platform.python_implementation() == 'PyPy' else 1.0
     assert dt < limit
-    assert result == '\t<p>p((((((((((((((((((((((((((((((</p>'
+    assert result == '<p>p((((((((((((((((((((((((((((((</p>'
 
 
 def test_ghsa_c3jg_qr47_pp4g():

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from textile.ast import Document, Element, Node, TextNode
+from textile.ast import Document, Element, Fragment, Node, TextNode
 from textile.attributes import parse_block_attributes
 from textile.regex_strings import cls_re_s, re, regex_snippets, syms_re_s
 
@@ -326,6 +326,28 @@ def _resolve_node_refs(
     restricted: bool,
 ) -> Node:
     match node:
+        case Fragment(children=children):
+            new_children = []
+            prev_was_inline = False
+            for child in children:
+                if isinstance(child, TextNode):
+                    new_children.extend(
+                        _resolve_text_refs(
+                            child.text,
+                            registry,
+                            restricted=restricted,
+                            preceded_by_inline=prev_was_inline,
+                        )
+                    )
+                    prev_was_inline = False
+                elif isinstance(child, Element):
+                    new_children.append(_resolve_node_refs(child, registry, restricted=restricted))
+                    prev_was_inline = child.tag != 'br'
+                else:
+                    new_children.append(child)
+                    prev_was_inline = False
+            return Fragment(children=new_children)
+
         case Element(tag=tag, attributes=attributes, children=children):
             if tag in SKIP_NOTE_TAGS:
                 return node

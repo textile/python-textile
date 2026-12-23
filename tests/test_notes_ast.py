@@ -11,13 +11,13 @@ def test_footnotes_ref_and_definitions():
     )
     html = parser.parse(text)
     assert html == (
-        '\t<p>First<sup class="footnote" id="fnrevp1"><a href="#fnp1">1</a></sup>, '
+        '<p>First<sup class="footnote" id="fnrevp1"><a href="#fnp1">1</a></sup>, '
         'again<sup class="footnote"><a href="#fnp1">1</a></sup>, '
         'nolink<sup class="footnote" id="fnrevp2">2</sup>, '
         'unicode текст<sup class="footnote" id="fnrevp3"><a href="#fnp3">3</a></sup>.</p>\n\n'
-        '\t<p class="footnote" id="fnp1"><sup><a href="#fnrevp1">1</a></sup> Backlinked note.</p>\n\n'
-        '\t<p class="custom" id="myid"><sup id="fnp2">2</sup> Custom id note.</p>\n\n'
-        '\t<p class="footnote" id="fnp3"><sup>3</sup> Plain note.</p>'
+        '<p class="footnote" id="fnp1"><sup><a href="#fnrevp1">1</a></sup> Backlinked note.</p>\n\n'
+        '<p class="custom" id="myid"><sup id="fnp2">2</sup> Custom id note.</p>\n\n'
+        '<p class="footnote" id="fnp3"><sup>3</sup> Plain note.</p>'
     )
 
 
@@ -25,8 +25,18 @@ def test_footnote_definition_before_reference():
     parser = TextileParser(link_prefix='x')
     text = 'fn1. Defined first.\n\nReferenced later[1].'
     assert parser.parse(text) == (
-        '\t<p class="footnote" id="fnx1"><sup>1</sup> Defined first.</p>\n\n'
-        '\t<p>Referenced later<sup class="footnote" id="fnrevx1"><a href="#fnx1">1</a></sup>.</p>'
+        '<p class="footnote" id="fnx1"><sup>1</sup> Defined first.</p>\n\n'
+        '<p>Referenced later<sup class="footnote" id="fnrevx1"><a href="#fnx1">1</a></sup>.</p>'
+    )
+
+
+def test_footnote_inside_embedded_list_fragment():
+    parser = TextileParser(link_prefix='f')
+    text = 'See *note*[1] and ==raw==:\n* item'
+    html = parser.parse(text)
+    assert html == (
+        'See <strong>note</strong><sup class="footnote" id="fnrevf1"><a href="#fnf1">1</a></sup> '
+        'and raw:\n<ul>\n\t<li>item</li>\n</ul>'
     )
 
 

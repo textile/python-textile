@@ -5,6 +5,7 @@ from collections.abc import Mapping
 from textile.ast import (
     Document,
     Element,
+    Fragment,
     HTMLType,
     Node,
     RawHTMLNode,
@@ -172,6 +173,9 @@ class GlyphTransformer:
                     separators=separators,
                 )
 
+            case Fragment(children=children):
+                return Fragment(children=self._transform_children(children))
+
             case Element(tag=tag, attributes=attributes, children=children):
                 if tag in SKIP_GLYPH_TAGS:
                     return node
@@ -203,6 +207,9 @@ class GlyphTransformer:
             elif isinstance(child, Element):
                 result.append(self.transform(child))
                 prev_was_inline_elem = child.tag != 'br'
+            elif isinstance(child, Fragment):
+                result.append(self.transform(child))
+                prev_was_inline_elem = False
             else:
                 result.append(child)
                 prev_was_inline_elem = False

@@ -35,7 +35,7 @@ def test_parse_paragraphs_and_line_breaks():
     )
     assert (
         parser.parse('First line\nSecond line\n\nAnother paragraph')
-        == '\t<p>First line<br />\nSecond line</p>\n\n\t<p>Another paragraph</p>'
+        == '<p>First line<br />\nSecond line</p>\n\n<p>Another paragraph</p>'
     )
 
 
@@ -53,30 +53,30 @@ def test_parse_explicit_paragraph_and_headings():
     text = 'h1(title#top). Main Heading\n\np{color:blue;margin:30px}[en]. Styled paragraph'
     html = parser.parse(text)
     assert html == (
-        '\t<h1 class="title" id="top">Main Heading</h1>\n\n'
-        '\t<p lang="en" style="color:blue; margin:30px;">Styled paragraph</p>'
+        '<h1 class="title" id="top">Main Heading</h1>\n\n'
+        '<p lang="en" style="color:blue; margin:30px;">Styled paragraph</p>'
     )
 
 
 def test_parse_heading_offset_and_clamping():
     parser = TextileParser(head_offset=2)
-    assert parser.parse('h1. Sub\n\nh5. Clamped') == '\t<h3>Sub</h3>\n\n\t<h6>Clamped</h6>'
+    assert parser.parse('h1. Sub\n\nh5. Clamped') == '<h3>Sub</h3>\n\n<h6>Clamped</h6>'
 
     neg_parser = TextileParser(head_offset=-5)
-    assert neg_parser.parse('h2. Floor') == '\t<h1>Floor</h1>'
+    assert neg_parser.parse('h2. Floor') == '<h1>Floor</h1>'
 
 
 def test_parse_blockquote_and_cite_escaping():
     parser = TextileParser(restricted=True)
     text = 'bq.:http://example.com/"onmouseover="alert(1) Quoted text'
     assert parser.parse(text) == (
-        '\t<blockquote cite="http://example.com/&quot;onmouseover=&quot;alert(1)">\n'
-        '\t\t<p>Quoted text</p>\n'
-        '\t</blockquote>'
+        '<blockquote cite="http://example.com/&quot;onmouseover=&quot;alert(1)">\n'
+        '\t<p>Quoted text</p>\n'
+        '</blockquote>'
     )
 
     plain_bq = TextileParser().parse('bq. Simple quote')
-    assert plain_bq == '\t<blockquote>\n\t\t<p>Simple quote</p>\n\t</blockquote>'
+    assert plain_bq == '<blockquote>\n\t<p>Simple quote</p>\n</blockquote>'
 
 
 def test_parse_pre_and_bc_blocks():
@@ -92,11 +92,11 @@ def test_parse_raw_html_pre_and_comments_unrestricted():
     parser = TextileParser()
     assert (
         parser.parse('I am <b>very</b> serious.\n\n<pre>\nI am <b>very</b> serious.\n</pre>')
-        == '\t<p>I am <b>very</b> serious.</p>\n\n<pre>\nI am &lt;b&gt;very&lt;/b&gt; serious.\n</pre>'
+        == '<p>I am <b>very</b> serious.</p>\n\n<pre>\nI am &lt;b&gt;very&lt;/b&gt; serious.\n</pre>'
     )
     assert (
         parser.parse('<pre>\n<code>\na.gsub!( /</, "" )\n</code>\n</pre>')
-        == '<pre>\n<code>\na.gsub!( /&lt;/, "" )\n</code>\n</pre>'
+        == '<pre>\n<code>\na.gsub!( /&lt;/, &quot;&quot; )\n</code>\n</pre>'
     )
     assert (
         parser.parse('<pre><code>x < y</code></pre>')
@@ -104,18 +104,18 @@ def test_parse_raw_html_pre_and_comments_unrestricted():
     )
     assert (
         parser.parse('An ordinary block.\n\n<!-- A comment block -->')
-        == '\t<p>An ordinary block.</p>\n\n<!-- A comment block -->'
+        == '<p>An ordinary block.</p>\n\n<!-- A comment block -->'
     )
     assert (
         parser.parse('h2. Head\n\n\n\nBody')
-        == '\t<h2>Head</h2>\n\n\n\n\t<p>Body</p>'
+        == '<h2>Head</h2>\n\n\n\n<p>Body</p>'
     )
 
 
 def test_parse_notextile_and_comments():
     unrestricted = TextileParser()
     assert unrestricted.parse('notextile. <div class="raw">ok</div>') == '<div class="raw">ok</div>'
-    assert unrestricted.parse('###. hidden comment\n\nVisible') == '\t<p>Visible</p>'
+    assert unrestricted.parse('###. hidden comment\n\nVisible') == '<p>Visible</p>'
 
     restricted = TextileParser(restricted=True)
     assert restricted.parse('notextile. <script>bad()</script>') == '&lt;script&gt;bad()&lt;/script&gt;'
@@ -134,13 +134,13 @@ def test_parse_extended_blocks():
     )
     html = parser.parse(text)
     assert html == (
-        '\t<p class="lead">First para</p>\n\n'
-        '\t<p class="lead">Second para</p>\n\n'
-        '\t<blockquote cite="https://example.org">\n\t\t<p>First quote</p>\n\t</blockquote>\n\n'
-        '\t<blockquote>\n\t\t<p>Quote one</p>\n\t\t<p>Quote two</p>\n\t</blockquote>\n\n'
+        '<p class="lead">First para</p>\n\n'
+        '<p class="lead">Second para</p>\n\n'
+        '<blockquote cite="https://example.org">\n\t<p>First quote</p>\n</blockquote>\n\n'
+        '<blockquote>\n\t<p>Quote one</p>\n\t<p>Quote two</p>\n</blockquote>\n\n'
         '<pre><code>line 1\n\nline 2</code></pre>\n\n'
         '<span>a</span>\n\n<span>b</span>\n\n'
-        '\t<h2>Heading line 1\n\nHeading line 2</h2>'
+        '<h2>Heading line 1\n\nHeading line 2</h2>'
     )
 
 
@@ -148,7 +148,7 @@ def test_parse_extended_bq_with_cite_and_restricted_notextile():
     parser = TextileParser(restricted=True)
     assert (
         parser.parse('bq..:https://example.com Quote A\n\nQuote B')
-        == '\t<blockquote cite="https://example.com">\n\t\t<p>Quote A</p>\n\t\t<p>Quote B</p>\n\t</blockquote>'
+        == '<blockquote cite="https://example.com">\n\t<p>Quote A</p>\n\t<p>Quote B</p>\n</blockquote>'
     )
     assert parser.parse('notextile.. <a>1</a>\n\n<b>2</b>') == '&lt;a&gt;1&lt;/a&gt;\n\n&lt;b&gt;2&lt;/b&gt;'
 
@@ -164,9 +164,9 @@ def test_parse_leading_space_passthrough():
 def test_parse_lite_mode():
     parser = TextileParser(lite=True, html_type='html5')
     assert parser.parse('h1. Not a heading\n\nbq. Still a quote') == (
-        '\t<p>h1. Not a heading</p>\n\n\t<blockquote>\n\t\t<p>Still a quote</p>\n\t</blockquote>'
+        '<p>h1. Not a heading</p>\n\n<blockquote>\n\t<p>Still a quote</p>\n</blockquote>'
     )
-    assert parser.parse('line1\nline2') == '\t<p>line1<br />\nline2</p>'
+    assert parser.parse('line1\nline2') == '<p>line1<br>\nline2</p>'
 
 
 def test_parse_block_attributes_comprehensive():
@@ -216,7 +216,7 @@ def test_parser_linear_time_on_redos_payload():
     dt = time.perf_counter() - t0
     limit = 5.0 if platform.python_implementation() == 'PyPy' else 1.0
     assert dt < limit
-    assert html == f'\t<p>{payload}</p>'
+    assert html == f'<p>{payload}</p>'
 
 
 def test_textile_parse_to_ast_api():
