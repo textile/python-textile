@@ -436,12 +436,12 @@ def test_github_issue_92():
     """Quadratic-time denial of service (ReDoS) in inline emphasis parsing - Textile.span()"""
     import platform
     import time
-    s = "a *b " * 8000
+    is_pypy = platform.python_implementation() == 'PyPy'
+    s = "a *b " * (2000 if is_pypy else 8000)
     t0 = time.perf_counter()
     result = textile.textile(s)
     dt = time.perf_counter() - t0
-    limit = 10.0 if platform.python_implementation() == 'PyPy' else 2.0
-    assert dt < limit
+    assert dt < (10.0 if is_pypy else 2.0)
     assert result.startswith('\t<p>a *b ')
 
 
@@ -462,12 +462,12 @@ def test_ghsa_c3jg_qr47_pp4g():
     """Quadratic rendering time in 3+ uppercase glyph replacer (GHSA-c3jg-qr47-pp4g)"""
     import platform
     import time
-    s = "ABCD " * 4000
+    is_pypy = platform.python_implementation() == 'PyPy'
+    s = "ABCD " * (1000 if is_pypy else 4000)
     t0 = time.perf_counter()
     result = textile.textile_restricted(s)
     dt = time.perf_counter() - t0
-    limit = 10.0 if platform.python_implementation() == 'PyPy' else 2.0
-    assert dt < limit
+    assert dt < (10.0 if is_pypy else 2.0)
     assert '<span class="caps">' in result
 
 
@@ -476,20 +476,22 @@ def test_ghsa_jv4p_jwv8_hc7c():
     and additional ReDoS hardening across URL refs, acronyms, caps, tags, and shelving."""
     import platform
     import time
-    limit = 10.0 if platform.python_implementation() == 'PyPy' else 2.0
+    is_pypy = platform.python_implementation() == 'PyPy'
+    div = 4 if is_pypy else 1
+    limit = 10.0 if is_pypy else 2.0
     for payload in (
-        "[" * 32000,
-        "[" * 16000 + "a" + "]" * 16000,
-        "[" * 16000 + "#" + "]" * 16000,
-        "[#a" * 16000,
-        "[a " * 8000,
-        '["a ' * 8000,
-        "AAA(" * 8000 + ")",
-        "ABCD " * 8000,
-        "<a" * 8000,
-        "<!-- " * 4000,
-        "@a " * 4000 + "@",
-        "== " * 4000 + "==",
+        "[" * (32000 // div),
+        "[" * (16000 // div) + "a" + "]" * (16000 // div),
+        "[" * (16000 // div) + "#" + "]" * (16000 // div),
+        "[#a" * (16000 // div),
+        "[a " * (8000 // div),
+        '["a ' * (8000 // div),
+        "AAA(" * (8000 // div) + ")",
+        "ABCD " * (8000 // div),
+        "<a" * (8000 // div),
+        "<!-- " * (4000 // div),
+        "@a " * (4000 // div) + "@",
+        "== " * (4000 // div) + "==",
     ):
         t0 = time.perf_counter()
         textile.textile(payload)

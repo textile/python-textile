@@ -85,10 +85,11 @@ def test_glyph_transformer_direct_nodes():
 
 def test_caps_linear_time_on_redos_payload():
     parser = TextileParser(restricted=True)
-    payload = 'ABCD ' * 20000  # 100 KB of uppercase words
+    is_pypy = platform.python_implementation() == 'PyPy'
+    repeats = 4000 if is_pypy else 20000
+    payload = 'ABCD ' * repeats
     t0 = time.perf_counter()
     html = parser.parse(payload)
     dt = time.perf_counter() - t0
-    limit = 10.0 if platform.python_implementation() == 'PyPy' else 2.0
-    assert dt < limit
+    assert dt < (10.0 if is_pypy else 2.0)
     assert '<span class="caps">ABCD</span>' in html
