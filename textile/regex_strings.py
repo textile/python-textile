@@ -35,9 +35,9 @@ except ImportError:
 
 halign_re_s = r'(?:\<(?!>)|(?<!<)\>|\<\>|\=|[()](?! ))'
 valign_re_s = r'[\-^~]'
-class_re_s = r'(?:\([^)\n]+\))'       # Don't allow classes/ids,
-language_re_s = r'(?:\[[^\]\n]+\])'   # languages,
-style_re_s = r'(?:\{[^}\n]+\})'       # or styles to span across newlines
+class_re_s = r'(?:\([^()\n]+\))'        # Don't allow classes/ids,
+language_re_s = r'(?:\[[^\[\]\n]+\])'   # languages,
+style_re_s = r'(?:\{[^{}\n]+\})'        # or styles to nest or span newlines
 colspan_re_s = r'(?:\\\d+)'
 rowspan_re_s = r'(?:\/\d+)'
 align_re_s = r'(?:{0}|{1})*'.format(halign_re_s, valign_re_s)

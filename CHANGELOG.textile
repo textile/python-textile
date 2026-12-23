@@ -1,6 +1,11 @@
 
 h1. Textile Changelog
 
+h2. Version 4.0.7
+* Security Fixes:
+** Fix quadratic ReDoS in note reference and attribute regexes on long runs of unmatched brackets ("GHSA-jv4p-jwv8-hc7c":https://github.com/textile/python-textile/security/advisories/GHSA-jv4p-jwv8-hc7c)
+** Harden URL reference, acronym, uppercase caps, HTML tag/comment, and shelf retrieval passes against quadratic algorithmic complexity (ReDoS)
+
 h2. Version 4.0.6
 * Update supported python versions to include 3.15.
 * Security Fixes:

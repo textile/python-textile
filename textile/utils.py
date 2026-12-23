@@ -111,7 +111,13 @@ def getimagesize(url):
 def has_raw_text(text):
     """checks whether the text has text not already enclosed by a block tag"""
     r = text.strip()
-    for pattern in RAW_TEXT_REVEALERS:
+    if '<' not in r:
+        return r != ''
+    for idx, pattern in enumerate(RAW_TEXT_REVEALERS):
+        if idx == 0 and '</' not in r:
+            continue
+        if idx == 2 and '-->' not in r:
+            continue
         r = pattern.sub('', r).strip()
     return r != ''
 
