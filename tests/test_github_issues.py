@@ -464,3 +464,31 @@ def test_ghsa_c3jg_qr47_pp4g():
     dt = time.perf_counter() - t0
     assert dt < 1.0
     assert '<span class="caps">' in result
+
+
+def test_ghsa_jv4p_jwv8_hc7c():
+    """Quadratic CPU in noteRef() on long runs of unmatched '[' (GHSA-jv4p-jwv8-hc7c)
+    and additional ReDoS hardening across URL refs, acronyms, caps, tags, and shelving."""
+    import time
+    for payload in (
+        "[" * 32000,
+        "[" * 16000 + "a" + "]" * 16000,
+        "[" * 16000 + "#" + "]" * 16000,
+        "[#a" * 16000,
+        "[a " * 8000,
+        '["a ' * 8000,
+        "AAA(" * 8000 + ")",
+        "ABCD " * 8000,
+        "<a" * 8000,
+        "<!-- " * 4000,
+        "@a " * 4000 + "@",
+        "== " * 4000 + "==",
+    ):
+        t0 = time.perf_counter()
+        textile.textile(payload)
+        dt1 = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        textile.textile_restricted(payload)
+        dt2 = time.perf_counter() - t0
+        assert dt1 < 0.5
+        assert dt2 < 0.5

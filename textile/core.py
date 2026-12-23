@@ -118,7 +118,7 @@ def make_glyph_replacers(html_type, uid, glyph_defs):
         (re.compile(r'[([]\+\/-[])]'), r'{plusminus}'),
         # 3+ uppercase acronym
         (re.compile(
-            r'\b([{0}][{1}]{{2,}})\b(?:[(]([^)]*)[)])'
+            r'\b([{0}][{1}]{{2,}})\b(?:[(]([^()\n]*)[)])'
             .format(regex_snippets['abr'], regex_snippets['acr']),
             flags=re.U),
          (r'<abbr title="\2">\1</abbr>' if html_type == 'html5'
@@ -126,7 +126,7 @@ def make_glyph_replacers(html_type, uid, glyph_defs):
         # 3+ uppercase
         (re.compile(
             r'({space}|^|[>(;-])([{abr}]{{3,}})([{nab}]*)'
-            '(?={space}|{pnct}|<|$)(?=[^<>"]*(?:<|$))'
+            '(?={space}|{pnct}|<|$)'
             .format(space=regex_snippets['space'],
                     abr=regex_snippets['abr'],
                     nab=regex_snippets['nab'],
@@ -211,7 +211,7 @@ class Textile(object):
             for scheme in self.url_schemes
         ])
         self.url_ref_regex = re.compile(
-            r'(?:(?<=^)|(?<=\s))\[(.+)\]\s?((?:{0}:\/\/|\/)\S+)(?=\s|$)'.format(all_schemes_re_s),
+            r'(?:(?<=^)|(?<=\s))\[([^\[\]\n]+)\]\s?((?:{0}:\/\/|\/)\S+)(?=\s|$)'.format(all_schemes_re_s),
             re.U
         )
 
@@ -620,7 +620,9 @@ class Textile(object):
             flags=re.I)
         html_amp_symbol = self.glyph_definitions['ampersand']
         # split the text by any angle-bracketed tags
-        lines = re.compile(r'(<[\w/!?].*?>)', re.U | re.S).split(text)
+        tag_split_re = re.compile(r'(<[\w/!?][^<>]*?>)', re.U | re.S)
+        lines = tag_split_re.split(text)
+        caps_s, caps_r = self.glyph_replacers[-1]
         for i, line in enumerate(lines):
             if i % 2 == 0:
                 if not self.restricted:
@@ -631,13 +633,22 @@ class Textile(object):
                         .sub(html_amp_symbol, line)
                         .replace('<', '&lt;')
                         .replace('>', '&gt;'))
-                for s, r in self.glyph_replacers:
+                for s, r in self.glyph_replacers[:-1]:
                     line = s.sub(r, line)
+                if '<' in line:
+                    parts = tag_split_re.split(line)
+                    for j in range(0, len(parts), 2):
+                        parts[j] = caps_s.sub(caps_r, parts[j])
+                    line = ''.join(parts)
+                else:
+                    line = caps_s.sub(caps_r, line)
             result.append(line)
         return ''.join(result)
 
     def getRefs(self, text):
         """Capture and store URL references in self.urlrefs."""
+        if '[' not in text:
+            return text
         return self.url_ref_regex.sub(self.refs, text)
 
     def refs(self, match):
@@ -658,10 +669,12 @@ class Textile(object):
         return itemID
 
     def retrieve(self, text):
+        if not self.shelf:
+            return text
+        pattern = re.compile(r'{0}[0-9]+:shelve'.format(re.escape(self.uid)))
         while True:
             old = text
-            for k, v in self.shelf.items():
-                text = text.replace(k, v)
+            text = pattern.sub(lambda m: self.shelf.get(m.group(0), m.group(0)), text)
             if text == old:
                 break
         return text
@@ -1215,6 +1228,10 @@ class Textile(object):
         return ''.join([before, '<pre>', self.shelve(text), '</pre>', after])
 
     def doSpecial(self, text, start, end, method):
+        if start not in text or end not in text:
+            return text
+        if start == end and text.count(start) < 2:
+            return text
         pattern = re.compile(r'(^|\s|[\[({{>|]){0}(.*?){1}($|[\])}}])?'.format(
             re.escape(start), re.escape(end)), re.M | re.S)
         return pattern.sub(method, text)
@@ -1419,11 +1436,13 @@ class Textile(object):
 
     def noteRef(self, text):
         """Search the text looking for note references."""
+        if '[' not in text or '#' not in text:
+            return text
         text_re = re.compile(r"""
         \[          # start
         ({0})       # !atts
         \#
-        ([^\]!]+)   # !label
+        ([^\[\]!\n]+)   # !label
         ([!]?)      # !nolink
         \]""".format(cls_re_s), re.X)
         text = text_re.sub(self.fParseNoteRefs, text)
