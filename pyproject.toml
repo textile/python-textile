@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools", "setuptools-scm", "nh3"]
+requires = ["setuptools", "setuptools-scm"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -49,7 +49,7 @@ Issues = "https://github.com/textile/python-textile/issues"
 pytextile = "textile.__main__:main"
 
 [tool.setuptools.dynamic]
-version = {attr = "textile.__version__"}
+version = {attr = "textile.version.VERSION"}
 
 [tool.setuptools.packages.find]
 include = ["textile*"]

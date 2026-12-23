@@ -31,7 +31,7 @@ _INLINE_REF_LEADING_FN_RE = re.compile(
 
 _INLINE_REF_RE = re.compile(
     rf'(?P<fn>(?<=\S)\[(?P<fn_id>{regex_snippets["digit"]}+)(?P<fn_nolink>!?)\])'
-    rf'|(?P<note>\[(?P<note_atts>{cls_re_s})\#(?P<note_label>[^\]!]+)(?P<note_nolink>!?)\])',
+    rf'|(?P<note>\[(?P<note_atts>{cls_re_s})\#(?P<note_label>[^\[\]!\n]+)(?P<note_nolink>!?)\])',
     flags=re.UNICODE,
 )
 

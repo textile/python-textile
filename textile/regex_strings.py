@@ -15,6 +15,7 @@ try:
         'char': r'(?:[^\p{Zs}\v])',
     }
 except ImportError:
+    import re  # noqa: F401
     from sys import maxunicode
     upper_re_s = "".join(
         [chr(c) for c in range(maxunicode) if chr(c).isupper()]

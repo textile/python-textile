@@ -41,7 +41,7 @@ SKIP_GLYPH_TAGS: frozenset[str] = frozenset({'pre', 'code', 'abbr', 'acronym'})
 
 _CUR_RE_S = rf'(?:[{regex_snippets["cur"]}]{regex_snippets["space"]}*)?'
 _ACRONYM_RE = re.compile(
-    rf'\b([{regex_snippets["abr"]}][{regex_snippets["acr"]}]{{2,}})\b\(([^)]*)\)',
+    rf'\b([{regex_snippets["abr"]}][{regex_snippets["acr"]}]{{2,}})\b\(([^()\n]*)\)',
     flags=re.UNICODE,
 )
 # Linear-time 3+ uppercase matcher: operates strictly on AST text segments,
