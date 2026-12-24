@@ -600,8 +600,12 @@ class InlineParser:
                     cite = text[content_start + 1 : space_idx]
                     content_start = space_idx + 1
 
-            # Content must exist and not begin with whitespace or the same marker
-            if content_start >= len(text) or text[content_start].isspace():
+            # Content must exist and not begin with whitespace or the same marker character
+            if (
+                content_start >= len(text)
+                or text[content_start].isspace()
+                or text[content_start] == marker[0]
+            ):
                 return None
 
             close = self._find_span_closer(text, content_start, marker, bracketed=bracketed)

@@ -9,7 +9,9 @@ from textile.attributes import parse_block_attributes
 
 InlineParserFn = Callable[[str], list[Node]]
 
-_ATTR_BLOCK = r'(?:\([^)\n]+\)|\[[^\]\n]+\]|\{[^}\n]+\})*'
+MAX_LIST_DEPTH = 32
+
+_ATTR_BLOCK = r'(?:\([^()\n]+\)|\[[^\[\]\n]+\]|\{[^{}\n]+\})*'
 _LIST_ITEM_RE = re.compile(
     rf'^(?P<markers>[#*;:]+)(?P<start>_|\d+)?(?P<atts>{_ATTR_BLOCK})[ .](?P<content>.*)$'
 )
@@ -32,7 +34,11 @@ def _marker_tags(marker_char: str) -> tuple[str, str]:
 
 def _match_list_item(line: str) -> re.Match[str] | None:
     match = _LIST_ITEM_RE.match(line)
-    if match and match.group('start') and not match.group('markers').endswith('#'):
+    if not match:
+        return None
+    if len(match.group('markers')) > MAX_LIST_DEPTH:
+        return None
+    if match.group('start') and not match.group('markers').endswith('#'):
         return None
     return match
 

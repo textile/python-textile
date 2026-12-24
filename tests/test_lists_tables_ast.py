@@ -237,3 +237,25 @@ def test_lite_mode_skips_lists_and_tables():
     parser = TextileParser(lite=True)
     assert parser.parse('* one\n* two') == '<p>* one<br />\n* two</p>'
     assert parser.parse('|a|b|') == '<p>|a|b|</p>'
+    # php-textile v4.1.20: no extra trailing space in lite mode ending with a glyph
+    assert parser.parse('"Example"') == '<p>&#8220;Example&#8221;</p>'
+
+
+def test_php_textile_4_1_20_hardening_cases():
+    parser = TextileParser()
+
+    # Overly deeply nested list markers (>32) stay as literal continuation text
+    deep_line = '*' * 6000 + ' line 2'
+    assert parser.parse(f'* line 1\n{deep_line}') == f'<ul>\n\t<li>line 1<br />\n{deep_line}</li>\n</ul>'
+
+    # Stepped list beyond 32 levels never triggers RecursionError
+    stepped = '\n'.join('*' * i + ' a' for i in range(1, 600))
+    rendered = parser.parse(stepped)
+    assert rendered.startswith('<ul>\n\t<li>a')
+
+    # Long repeating hyphens
+    assert parser.parse('-' * 2000) == '<p>' + '&#8212;' * 1000 + '</p>'
+
+    # Long line in the middle of a paragraph followed by a line break
+    long_line = 'word ' * 10000
+    assert parser.parse(f'{long_line}\nline 2') == f'<p>{long_line}<br />\nline 2</p>'
