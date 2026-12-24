@@ -32,27 +32,31 @@ Optional dependencies include:
 ... Link to &quot;Slashdot&quot;:http://slashdot.org/
 ... &quot;&quot;&quot;
 &gt;&gt;&gt; html = textile.textile(s)
-&gt;&gt;&gt; print html
-	&lt;p&gt;&lt;em&gt;This&lt;/em&gt; is a &lt;strong&gt;test.&lt;/strong&gt;&lt;/p&gt;
+&gt;&gt;&gt; print(html)
+&lt;p&gt;&lt;em&gt;This&lt;/em&gt; is a &lt;strong&gt;test.&lt;/strong&gt;&lt;/p&gt;
 
-	&lt;ul&gt;
-		&lt;li&gt;One&lt;/li&gt;
-		&lt;li&gt;Two&lt;/li&gt;
-		&lt;li&gt;Three&lt;/li&gt;
-	&lt;/ul&gt;
+&lt;ul&gt;
+	&lt;li&gt;One&lt;/li&gt;
+	&lt;li&gt;Two&lt;/li&gt;
+	&lt;li&gt;Three&lt;/li&gt;
+&lt;/ul&gt;
 
-	&lt;p&gt;Link to &lt;a href=&quot;http://slashdot.org/&quot;&gt;Slashdot&lt;/a&gt;&lt;/p&gt;
+&lt;p&gt;Link to &lt;a href=&quot;http://slashdot.org/&quot;&gt;Slashdot&lt;/a&gt;&lt;/p&gt;
 &gt;&gt;&gt;</code></pre>
+
+<h2>Documentation</h2>
+
+<p>Full documentation — including restricted mode for untrusted input, the 5.0 <span class="caps">AST</span> <span class="caps">API</span>, the <code>pytextile</code> <span class="caps">CLI</span>, and the 4.x to 5.0 migration guide — is available in the <a href="https://github.com/textile/python-textile/tree/main/docs">docs</a> directory.</p>
 
 <h3>Notes:</h3>
 
 <ul>
-	<li>Active development supports Python 3.8 or later.</li>
+	<li>Active development supports Python 3.11 or later.</li>
 </ul>
 
 <h3>Running Tests</h3>
 
-<p>To run the test suite, use pytest. `pytest-cov` is required as well.</p>
+<p>To run the test suite, use pytest. <code>pytest-cov</code> is required as well.</p>
 
 <p>When textile is installed locally:</p>
 

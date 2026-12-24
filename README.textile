@@ -28,25 +28,29 @@ bc.. import textile
 ... Link to "Slashdot":http://slashdot.org/
 ... """
 >>> html = textile.textile(s)
->>> print html
-	<p><em>This</em> is a <strong>test.</strong></p>
+>>> print(html)
+<p><em>This</em> is a <strong>test.</strong></p>
 
-	<ul>
-		<li>One</li>
-		<li>Two</li>
-		<li>Three</li>
-	</ul>
+<ul>
+	<li>One</li>
+	<li>Two</li>
+	<li>Three</li>
+</ul>
 
-	<p>Link to <a href="http://slashdot.org/">Slashdot</a></p>
+<p>Link to <a href="http://slashdot.org/">Slashdot</a></p>
 >>>
+
+h2. Documentation
+
+Full documentation — including restricted mode for untrusted input, the 5.0 AST API, the @pytextile@ CLI, and the 4.x to 5.0 migration guide — is available in the "docs":https://github.com/textile/python-textile/tree/main/docs directory.
 
 h3. Notes:
 
-* Active development supports Python 3.8 or later.
+* Active development supports Python 3.11 or later.
 
 h3. Running Tests
 
-To run the test suite, use pytest. `pytest-cov` is required as well.
+To run the test suite, use pytest. @pytest-cov@ is required as well.
 
 When textile is installed locally:
 

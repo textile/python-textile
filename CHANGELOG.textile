@@ -1,6 +1,25 @@
 
 h1. Textile Changelog
 
+h2. Version 5.0.0
+* Minimum supported Python version raised to 3.11+ (dropped EOL Python 3.8, 3.9, and 3.10; supports Python 3.11–3.15 and PyPy 3.11).
+* Architecture & New Features:
+** Complete AST-based parser and HTML renderer rewrite ("textile.ast", "textile.parser", "textile.attributes", "textile.inline", "textile.lists", "textile.tables", "textile.notes", "textile.glyphs").
+** Added @Textile.parse_to_ast()@ for inspecting and transforming parsed Textile documents as structured dataclasses (@Document@, @Fragment@, @Element@, @TextNode@, @RawHTMLNode@).
+** Added @textile.ast.format_ast()@ and the @pytextile --ast@ CLI option for visualizing parsed ASTs.
+** Added documentation in @docs/@ covering usage, the AST API, and migrating from 4.x to 5.0.
+* Security:
+** Escapes all text and attribute values structurally in @HTMLRenderer@ (eliminating attribute-breakout XSS by construction).
+** Uses single-pass linear-time scanning with dead-marker pruning for attributes, inline spans/links/images/HTML, and uppercase caps (eliminating regex ReDoS classes).
+* Upstream @php-textile@ Alignment (Breaking Formatting Changes vs. 4.x):
+** Removed legacy leading tab indentation on top-level blocks and aligned table/@colgroup@/@col@ indentation with @php-textile@ v4.1.19.
+** Emit true HTML5 void tags (@<br>@, @<img ...>@, @<col ...>@) and @class="align-..."@ on aligned images in @html5@ mode.
+** Emit text immediately followed by a list as an unwrapped @Fragment@ followed by a real list element instead of invalid @<p>...<ul>...</ul></p>@ HTML.
+** Escape quotes inside inline @code@ and raw @<code>@ elements, and leave standalone @<div>@ / @</div>@ lines unwrapped.
+* Removals & Tooling:
+** Removed legacy 4.x internal modules (@textile.objects@), internal @Textile@ helper methods, and deprecated @textile.utils@ helpers (dropping @xml.etree.ElementTree@).
+** Migrated linting from @flake8@ to @ruff@ and modernized the CLI away from deprecated @argparse.FileType@.
+
 h2. Version 4.0.7
 * Security Fixes:
 ** Fix quadratic ReDoS in note reference and attribute regexes on long runs of unmatched brackets ("GHSA-jv4p-jwv8-hc7c":https://github.com/textile/python-textile/security/advisories/GHSA-jv4p-jwv8-hc7c)
