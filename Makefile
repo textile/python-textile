@@ -1,9 +1,8 @@
 clean:
-	$(RM) README.txt
 	$(RM) -r ./dist ./build
 
 generate_pypi_README:
-	${VIRTUAL_ENV}/bin/pytextile README.textile > README.txt
+	${VIRTUAL_ENV}/bin/pytextile README.textile > tests/fixtures/README.txt
 
 build: generate_pypi_README
 	python -m build

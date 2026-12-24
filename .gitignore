@@ -22,3 +22,4 @@ develop-eggs
 *.swp
 .tox
 README.txt
+uv.lock
