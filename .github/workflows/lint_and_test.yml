@@ -43,3 +43,15 @@ jobs:
         uses: codecov/codecov-action@v7
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
+
+  ci-pass:
+    name: CI Pass
+    runs-on: ubuntu-latest
+    needs: [lint_and_test]
+    if: always()
+    steps:
+      - name: Check matrix result
+        run: |
+          if [[ "${{ needs.lint_and_test.result }}" != "success" ]]; then
+            exit 1
+          fi
