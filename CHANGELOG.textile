@@ -20,6 +20,10 @@ h2. Version 5.0.0
 ** Removed legacy 4.x internal modules (@textile.objects@), internal @Textile@ helper methods, and deprecated @textile.utils@ helpers (dropping @xml.etree.ElementTree@).
 ** Migrated linting from @flake8@ to @ruff@ and modernized the CLI away from deprecated @argparse.FileType@.
 
+h2. Version 4.0.8
+* Security Fixes:
+** Enforce allowed URL schemes on image @src@ and image-wrapping link @href@ in @fImage()@ ("GHSA-jprx-wv66-gx2m":https://github.com/textile/python-textile/security/advisories/GHSA-jprx-wv66-gx2m)
+
 h2. Version 4.0.7
 * Security Fixes:
 ** Fix quadratic ReDoS in note reference and attribute regexes on long runs of unmatched brackets ("GHSA-jv4p-jwv8-hc7c":https://github.com/textile/python-textile/security/advisories/GHSA-jv4p-jwv8-hc7c)
