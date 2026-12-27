@@ -1,5 +1,5 @@
 ---
-name: Publish to TestPyPI
+name: Publish Package
 
 on:
   workflow_dispatch:
@@ -19,6 +19,23 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+      - name: Verify release tag matches package version
+        if: github.event_name == 'release'
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          python - <<'EOF'
+          import os
+          from textile.version import VERSION
+
+          tag = os.environ["RELEASE_TAG"].removeprefix("v")
+          if tag != VERSION:
+              raise SystemExit(
+                  f"Release tag {os.environ['RELEASE_TAG']!r} does not match "
+                  f"textile.version.VERSION ({VERSION!r})"
+              )
+          print(f"Verified tag {os.environ['RELEASE_TAG']!r} matches version {VERSION!r}")
+          EOF
       - name: Install build tools
         run: python -m pip install --upgrade build twine
       - name: Build sdist and wheel
@@ -31,7 +48,7 @@ jobs:
           name: dist
           path: dist/
 
-  publish:
+  publish-testpypi:
     name: Publish to TestPyPI
     needs: [build]
     runs-on: ubuntu-latest
@@ -50,4 +67,25 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           repository-url: https://test.pypi.org/legacy/
+          verbose: true
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: [build, publish-testpypi]
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/textile
+    permissions:
+      id-token: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist/
+      - name: Publish package to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
           verbose: true
