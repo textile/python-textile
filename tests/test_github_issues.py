@@ -492,3 +492,22 @@ def test_ghsa_jv4p_jwv8_hc7c():
         dt2 = time.perf_counter() - t0
         assert dt1 < 0.5
         assert dt2 < 0.5
+
+
+def test_ghsa_jprx_wv66_gx2m():
+    """Safe-mode XSS: image-wrapping link href and image src must enforce url_schemes (GHSA-jprx-wv66-gx2m)"""
+    for payload in (
+        '!http://e/x.png!:javascript:alert`1`',
+        '[!http://e/x.png!:javascript:alert`1`]',
+        '!http://e/x.png!:JaVaScRiPt:alert(1)',
+        '!http://e/x.png!:data:text/html,<script>alert(1)</script>',
+        '!javascript:alert`1`!',
+    ):
+        result = textile.textile_restricted(payload, noimage=False)
+        assert '<a ' not in result
+        assert 'href=' not in result
+        assert 'src="javascript:' not in result
+
+    # Safe http/https image-wrapping links still work when noimage=False
+    safe = textile.textile_restricted('!http://e/x.png!:https://example.com', noimage=False)
+    assert safe == '\t<p><a href="https://example.com" rel="nofollow"><img alt="" src="http://e/x.png" /></a></p>'

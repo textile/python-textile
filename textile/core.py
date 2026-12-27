@@ -1165,9 +1165,22 @@ class Textile(object):
         """.format(cls_re_s), re.U | re.X)
         return pattern.sub(self.fImage, text)
 
+    def _is_allowed_url(self, url):
+        """Return True if *url* (after resolving urlrefs) is relative or uses an allowed scheme."""
+        resolved = self.urlrefs.get(url, url)
+        cleaned = re.sub(r'[\x00-\x20]+', '', resolved)
+        scheme = urlsplit(cleaned).scheme.lower()
+        return not scheme or scheme in self.url_schemes
+
     def fImage(self, match):
         # (None, '', '/imgs/myphoto.jpg', None, None)
         align, attributes, url, title, href = match.groups()
+        if not self._is_allowed_url(url):
+            return match.group(0)
+
+        if href and not self._is_allowed_url(href):
+            return match.group(0)
+
         atts = OrderedDict()
         size = None
 
