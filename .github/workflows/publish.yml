@@ -25,16 +25,22 @@ jobs:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
           python - <<'EOF'
+          import importlib.util
           import os
-          from textile.version import VERSION
+
+          spec = importlib.util.spec_from_file_location("textile_version", "textile/version.py")
+          assert spec is not None and spec.loader is not None
+          mod = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(mod)
+          version = mod.VERSION
 
           tag = os.environ["RELEASE_TAG"].removeprefix("v")
-          if tag != VERSION:
+          if tag != version:
               raise SystemExit(
                   f"Release tag {os.environ['RELEASE_TAG']!r} does not match "
-                  f"textile.version.VERSION ({VERSION!r})"
+                  f"textile/version.py ({version!r})"
               )
-          print(f"Verified tag {os.environ['RELEASE_TAG']!r} matches version {VERSION!r}")
+          print(f"Verified tag {os.environ['RELEASE_TAG']!r} matches version {version!r}")
           EOF
       - name: Install build tools
         run: python -m pip install --upgrade build twine
