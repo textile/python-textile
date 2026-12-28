@@ -12,10 +12,13 @@ h2. Version 5.0.0
 ** Escapes all text and attribute values structurally in @HTMLRenderer@ (eliminating attribute-breakout XSS by construction).
 ** Uses single-pass linear-time scanning with dead-marker pruning for attributes, inline spans/links/images/HTML, and uppercase caps (eliminating regex ReDoS classes).
 * Upstream @php-textile@ Alignment (Breaking Formatting Changes vs. 4.x):
-** Removed legacy leading tab indentation on top-level blocks and aligned table/@colgroup@/@col@ indentation with @php-textile@ v4.1.19.
+** Removed legacy leading tab indentation on top-level blocks and aligned table/@colgroup@/@col@ indentation with @php-textile@ v4.1.20.
 ** Emit true HTML5 void tags (@<br>@, @<img ...>@, @<col ...>@) and @class="align-..."@ on aligned images in @html5@ mode.
 ** Emit text immediately followed by a list as an unwrapped @Fragment@ followed by a real list element instead of invalid @<p>...<ul>...</ul></p>@ HTML.
-** Escape quotes inside inline @code@ and raw @<code>@ elements, and leave standalone @<div>@ / @</div>@ lines unwrapped.
+** Escape quotes inside inline @code@ and raw @<code>@ elements, cap list nesting depth at 32 levels, and leave standalone @<div>@ / @</div>@ lines unwrapped.
+* Bugfixes:
+** Fix alignment modifiers (@<@, @>@, @<>@) in restricted mode ("#53":https://github.com/textile/python-textile/issues/53)
+** Preserve blank lines in standalone raw @<pre>@ blocks ("#80":https://github.com/textile/python-textile/issues/80, "#97":https://github.com/textile/python-textile/pull/97)
 * Removals & Tooling:
 ** Removed legacy 4.x internal modules (@textile.objects@), internal @Textile@ helper methods, and deprecated @textile.utils@ helpers (dropping @xml.etree.ElementTree@).
 ** Migrated linting from @flake8@ to @ruff@ and modernized the CLI away from deprecated @argparse.FileType@.

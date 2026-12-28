@@ -225,6 +225,37 @@ def test_github_issue_52():
     assert result == expect
 
 
+def test_github_issue_53():
+    """Alignment modifiers (<, >, <>) work properly in restricted mode."""
+    assert textile.textile_restricted('p<. Left aligned.') == (
+        '<p style="text-align:left;">Left aligned.</p>'
+    )
+    assert textile.textile_restricted('p>. Right aligned.') == (
+        '<p style="text-align:right;">Right aligned.</p>'
+    )
+    assert textile.textile_restricted('p=. Centered.') == (
+        '<p style="text-align:center;">Centered.</p>'
+    )
+    assert textile.textile_restricted('p<>. Justified.') == (
+        '<p style="text-align:justify;">Justified.</p>'
+    )
+    assert textile.textile_restricted('!</imgs/myphoto.jpg!', noimage=False) == (
+        '<p><img align="left" alt="" src="/imgs/myphoto.jpg" /></p>'
+    )
+    assert textile.textile_restricted(
+        '!>/imgs/myphoto.jpg!',
+        noimage=False,
+        html_type='html5',
+    ) == '<p><img alt="" class="align-right" src="/imgs/myphoto.jpg"></p>'
+    assert textile.textile_restricted('|<. left|>. right|<>. justify|', lite=False) == (
+        '<table>\n\t\t<tr>\n'
+        '\t\t\t<td style="text-align:left;">left</td>\n'
+        '\t\t\t<td style="text-align:right;">right</td>\n'
+        '\t\t\t<td style="text-align:justify;">justify</td>\n'
+        '\t\t</tr>\n</table>'
+    )
+
+
 def test_github_issue_55():
     """Incorrect handling of quote entities in extended pre block"""
     test = ('pre.. this is the first line\n\nbut "quotes" in an extended pre '
