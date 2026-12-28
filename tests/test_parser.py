@@ -112,6 +112,31 @@ def test_parse_raw_html_pre_and_comments_unrestricted():
     )
 
 
+def test_raw_pre_preserves_blank_lines_and_escapes_code():
+    parser = TextileParser()
+    code = '<pre><code>Line1\n\nLine2</code></pre>'
+    assert parser.parse(code) == code
+    assert parser.parse(
+        'Before\n\n<pre class="sample"><code>x < y\n\n\nh2. literal</code></pre>\n\nAfter'
+    ) == (
+        '<p>Before</p>\n\n<pre class="sample"><code>x &lt; y\n\n\nh2. literal</code></pre>\n\n<p>After</p>'
+    )
+
+
+def test_raw_pre_respects_block_boundaries():
+    parser = TextileParser()
+    blocks = '<pre>a\n\nb</pre>\n\n<pre>c\n\nd</pre>'
+    assert parser.parse(blocks) == blocks
+    assert parser.parse('<pre>open\n\nh2. Title') == '<p><pre>open</p>\n\n<h2>Title</h2>'
+    assert parser.parse('<pre>open\n\n<pre>next</pre>') == '<p><pre>open</p>\n\n<pre>next</pre>'
+    assert parser.parse('bc.. code\n\n<pre>a\n\nh2. Hi\n\n</pre>') == (
+        '<pre><code>code\n\n&lt;pre&gt;a</code></pre>\n\n<h2>Hi</h2>\n\n<p></pre></p>'
+    )
+    assert TextileParser(restricted=True).parse('<pre>x\n\nh2. Title\n\n</pre>') == (
+        '<p>&lt;pre&gt;x</p>\n\n<h2>Title</h2>\n\n<p>&lt;/pre&gt;</p>'
+    )
+
+
 def test_parse_notextile_and_comments():
     unrestricted = TextileParser()
     assert unrestricted.parse('notextile. <div class="raw">ok</div>') == '<div class="raw">ok</div>'

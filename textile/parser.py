@@ -83,6 +83,8 @@ _LITE_BLOCK_RE = _compile_block_re(LITE_BLOCK_TAGS)
 _RESTRICTED_URL_REF_RE = _compile_url_ref_re(RESTRICTED_URL_SCHEMES)
 _UNRESTRICTED_URL_REF_RE = _compile_url_ref_re(UNRESTRICTED_URL_SCHEMES)
 # Standalone raw HTML blocks allowed verbatim in unrestricted mode
+_RAW_PRE_OPEN_RE = re.compile(r'^<pre(?:\s[^>]*)?>', flags=re.IGNORECASE)
+_RAW_PRE_CLOSE_RE = re.compile(r'</pre>', flags=re.IGNORECASE)
 _RAW_PRE_BLOCK_RE = re.compile(r'^<pre(?P<attrs>[^>]*)>(?P<body>.*)</pre>$', flags=re.DOTALL | re.IGNORECASE)
 _RAW_CODE_INNER_RE = re.compile(r'(<code[^>]*>)(.*?)(</code>)', flags=re.DOTALL | re.IGNORECASE)
 _RAW_COMMENT_BLOCK_RE = re.compile(r'^<!--.*?-->$', flags=re.DOTALL)
@@ -272,7 +274,11 @@ class TextileParser:
                 ol_starts=ol_starts,
             )
 
-        for piece in parts:
+        index = 0
+        while index < len(parts):
+            start = index
+            piece = parts[start]
+            index += 1
             # 0. Blank-line separator between chunks (retained for output spacing)
             if not piece.strip():
                 if active_ext is not None:
@@ -282,6 +288,17 @@ class TextileParser:
                 continue
 
             chunk = piece
+            # A standalone <pre> can span blank lines. Stop at the next opener
+            # so an unclosed block cannot absorb a later one or rescan the tail.
+            if not self.restricted and active_ext is None and _RAW_PRE_OPEN_RE.match(piece):
+                for end in range(start, len(parts), 2):
+                    if end > start and _RAW_PRE_OPEN_RE.match(parts[end]):
+                        break
+                    if closing := _RAW_PRE_CLOSE_RE.search(parts[end]):
+                        if closing.end() == len(parts[end]):
+                            chunk = ''.join(parts[start : end + 1])
+                            index = end + 1
+                        break
 
             # 1. Explicit Textile block tag: `p.`, `h1.`–`h6.`, `bq.`, `bc.`, `pre.`,
             #    `notextile.`, `###.`, `fnN.`, or extended `..` variants (e.g. `p..`, `bc..`)
