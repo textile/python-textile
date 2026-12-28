@@ -141,11 +141,15 @@ def test_sanitize():
     assert result == expect
 
 
-def test_imagesize():
-    PIL = pytest.importorskip('PIL')  # noqa: F841
+def test_imagesize(tmp_path):
+    Image = pytest.importorskip('PIL.Image')
 
-    test = "!http://www.google.com/intl/en_ALL/images/srpr/logo1w.png!"
-    result = '<p><img alt="" height="95" src="http://www.google.com/intl/en_ALL/images/srpr/logo1w.png" width="275" /></p>'
+    img_path = tmp_path / 'logo.png'
+    Image.new('RGB', (275, 95)).save(img_path, format='PNG')
+    img_uri = img_path.as_uri()
+
+    test = f'!{img_uri}!'
+    result = f'<p><img alt="" height="95" src="{img_uri}" width="275" /></p>'
     expect = textile.Textile(get_sizes=True).parse(test)
     assert result == expect
 
