@@ -551,3 +551,25 @@ def test_ghsa_jprx_wv66_gx2m():
     # Safe http/https image-wrapping links still work when noimage=False
     safe = textile.textile_restricted('!http://e/x.png!:https://example.com', noimage=False)
     assert safe == '<p><a href="https://example.com" rel="nofollow"><img alt="" src="http://e/x.png" /></a></p>'
+
+
+def test_ghsa_48j6_mrxm_9c4v():
+    """Quadratic CPU in link title parsing on unclosed '(' in link text (GHSA-48j6-mrxm-9c4v)."""
+    import platform
+    import time
+    is_pypy = platform.python_implementation() == 'PyPy'
+    n = 8000 if is_pypy else 32000
+    limit = 10.0 if is_pypy else 2.0
+
+    payload = '"' + '(' * n + '":http://example.com'
+    t0 = time.perf_counter()
+    res1 = textile.textile(payload)
+    dt1 = time.perf_counter() - t0
+    t0 = time.perf_counter()
+    res2 = textile.textile_restricted(payload)
+    dt2 = time.perf_counter() - t0
+
+    assert dt1 < limit
+    assert dt2 < limit
+    assert res1.startswith('<p><a href="http://example.com">')
+    assert res2.startswith('<p><a href="http://example.com" rel="nofollow">')
