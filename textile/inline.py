@@ -189,13 +189,17 @@ class InlineParser:
         self.max_span_depth = max_span_depth
         self.url_refs: dict[str, str] = url_refs if url_refs is not None else {}
 
-    def parse(self, text: str) -> list[Node]:
-        """Parse inline Textile markup across lines, converting single newlines to ``<br />``."""
+    def parse(self, text: str, *, line_breaks: bool = True) -> list[Node]:
+        """Parse inline Textile markup across lines.
+
+        Single newlines become ``<br />`` unless ``line_breaks`` is false.
+        """
         lines = text.split('\n')
         nodes: list[Node] = []
         for idx, line in enumerate(lines):
             if idx > 0:
-                nodes.append(Element(tag='br'))
+                if line_breaks:
+                    nodes.append(Element(tag='br'))
                 nodes.append(RawHTMLNode('\n'))
             if line:
                 nodes.extend(self._parse_segment(line, depth=0))
