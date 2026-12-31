@@ -186,6 +186,37 @@ def test_parse_leading_space_passthrough():
     assert restricted.parse(' <div>escaped</div>') == ' &lt;div&gt;escaped&lt;/div&gt;'
 
 
+def test_parse_leading_space_inline_markup():
+    parser = TextileParser()
+    assert parser.parse(' *Note:* see "the docs":/docs -- it\'s @a < b@') == (
+        ' <strong>Note:</strong> see <a href="/docs">the docs</a> &#8212; it&#8217;s '
+        '<code>a &lt; b</code>'
+    )
+    # The line keeps its place between paragraphs and gets no `<p>` or `<br />`
+    assert parser.parse('Before\n\n one *two*\n _three_\nfour\n\nAfter') == (
+        '<p>Before</p>\n\n one <strong>two</strong>\n <em>three</em>\nfour\n\n<p>After</p>'
+    )
+
+    restricted = TextileParser(restricted=True)
+    assert restricted.parse(' *a* <b>c</b>') == ' <strong>a</strong> &lt;b&gt;c&lt;/b&gt;'
+
+
+def test_parse_leading_space_note_refs():
+    parser = TextileParser(link_prefix='x-')
+    assert parser.parse(' See[1]\n\nfn1. Footnote') == (
+        ' See<sup class="footnote" id="fnrevx-1"><a href="#fnx-1">1</a></sup>\n\n'
+        '<p class="footnote" id="fnx-1"><sup>1</sup> Footnote</p>'
+    )
+    # The note used to be left out, because nothing seemed to refer to it
+    assert '</span>Endnote</li>' in parser.parse(' See[#n]\n\nnote#n. Endnote\n\nnotelist.')
+
+
+def test_parse_leading_space_raw_html_unchanged():
+    parser = TextileParser()
+    source = ' <pre><code>\n  *a* < "b"\n </code></pre>'
+    assert parser.parse(source) == source
+
+
 def test_parse_lite_mode():
     parser = TextileParser(lite=True, html_type='html5')
     assert parser.parse('h1. Not a heading\n\nbq. Still a quote') == (

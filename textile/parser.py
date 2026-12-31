@@ -14,7 +14,6 @@ from textile.ast import (
     HTMLType,
     Node,
     RawHTMLNode,
-    TextNode,
     escape_text,
 )
 from textile.attributes import parse_block_attributes
@@ -397,12 +396,14 @@ class TextileParser:
                     )
                 )
 
-            # 8. Leading-space passthrough line (unwrapped; escaped in restricted mode)
+            # 8. Leading-space block: no `<p>` and no `<br />`. Inline markup still applies,
+            #    but an indented raw HTML block passes through unchanged.
             elif chunk.startswith(' '):
-                if self.restricted:
-                    append_nodes([TextNode(chunk)])
-                else:
+                if not self.restricted and chunk.lstrip().startswith('<'):
                     append_nodes([RawHTMLNode(chunk)])
+                else:
+                    inline_nodes = self.inline_parser.parse(chunk, line_breaks=False)
+                    append_nodes([Fragment(children=inline_nodes)])
 
             # 9. Default fallback: plain paragraph `<p>` (checking for an embedded list)
             else:
