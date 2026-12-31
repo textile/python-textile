@@ -1,6 +1,10 @@
 
 h1. Textile Changelog
 
+h2. Version 5.0.1
+* Bugfixes:
+** Parse inline Textile markup, glyphs, and footnote/note references in blocks starting with a leading space (without wrapping in @<p>@ or inserting @<br />@), while still passing indented raw HTML blocks through unchanged ("#104":https://github.com/textile/python-textile/pull/104)
+
 h2. Version 5.0.0
 * Minimum supported Python version raised to 3.11+ (dropped EOL Python 3.8, 3.9, and 3.10; supports Python 3.11–3.15 and PyPy 3.11).
 * Architecture & New Features:
