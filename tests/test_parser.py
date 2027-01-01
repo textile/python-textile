@@ -137,6 +137,37 @@ def test_raw_pre_respects_block_boundaries():
     )
 
 
+def test_raw_html_block_gets_no_line_breaks():
+    parser = TextileParser()
+    table = '<table>\n<tr>\n<td>x</td>\n<td>y</td>\n</tr>\n</table>'
+    assert parser.parse(table) == table
+    # Inline markup is still parsed
+    assert parser.parse('<ul>\n  <li>*red*</li>\n  <li>_green_</li>\n</ul>') == (
+        '<ul>\n  <li><strong>red</strong></li>\n  <li><em>green</em></li>\n</ul>'
+    )
+    assert parser.parse('Before\n\n<div class="foo">\nline one\nline two\n</div>\n\nAfter') == (
+        '<p>Before</p>\n\n<div class="foo">\nline one\nline two\n</div>\n\n<p>After</p>'
+    )
+    assert parser.parse('<div>one</div>\n<div>two</div>') == '<div>one</div>\n<div>two</div>'
+
+
+def test_raw_html_block_breaks_lines_inside_paragraphs_and_headings():
+    parser = TextileParser()
+    assert parser.parse('<p>line one\nline two</p>') == '<p>line one<br />\nline two</p>'
+    assert parser.parse('<div>\n<h3>Title\nmore</h3>\n<p>one\ntwo</p>\nloose\n</div>') == (
+        '<div>\n<h3>Title<br />\nmore</h3>\n<p>one<br />\ntwo</p>\nloose\n</div>'
+    )
+    assert parser.parse('<p>one</p>\n<p>two</p>') == '<p>one</p>\n<p>two</p>'
+    # A heading inside a paragraph changes nothing, and neither does a stray closing tag
+    assert parser.parse('<p>a\n<h2>b\nc</h2>\nd</p>') == '<p>a<br />\n<h2>b<br />\nc</h2><br />\nd</p>'
+    assert parser.parse('<div>\na</p>\nb\n</div>') == '<div>\na</p>\nb\n</div>'
+    # Without its closing tag a paragraph gets no breaks
+    assert parser.parse('<div>\n<p>a\nb\n</div>') == '<div>\n<p>a\nb\n</div>'
+
+    html5 = TextileParser(html_type='html5')
+    assert html5.parse('<div>\n<p>a\nb</p>\n</div>') == '<div>\n<p>a<br>\nb</p>\n</div>'
+
+
 def test_parse_notextile_and_comments():
     unrestricted = TextileParser()
     assert unrestricted.parse('notextile. <div class="raw">ok</div>') == '<div class="raw">ok</div>'

@@ -95,6 +95,8 @@ _RAW_HTML_TAG_LINE_RE = re.compile(
     r'^</?(?:div|section|article|aside|header|footer|nav|main|figure|figcaption|blockquote|form|table|hr)(?:\s[^<>]*)?/?>\s*$',
     flags=re.IGNORECASE,
 )
+# Raw `<p>` and heading tags: only newlines between such a pair become `<br />` in a raw HTML block
+_RAW_BR_TAG_RE = re.compile(r'<(/?)(p|h[1-6])(?:\s[^<>]*)?>', flags=re.IGNORECASE)
 
 
 def _escape_pre_text(text: str) -> str:
@@ -115,6 +117,22 @@ def _escape_raw_pre_body(body: str) -> str:
     if pos < len(body):
         out.append(_escape_pre_text(body[pos:]))
     return ''.join(out)
+
+
+def _raw_html_br_lines(chunk: str) -> set[int]:
+    """Return the indexes of the newlines that sit inside a raw ``<p>`` or heading element."""
+    found: set[int] = set()
+    opened: dict[str, int] = {}
+    line = pos = 0
+    for m in _RAW_BR_TAG_RE.finditer(chunk):
+        line += chunk.count('\n', pos, m.end())
+        pos = m.end()
+        name = m.group(2).lower()
+        if not m.group(1):
+            opened.setdefault(name, line)
+        elif name in opened:
+            found.update(range(opened.pop(name), line))
+    return found
 
 
 def normalize_newlines(text: str) -> str:
@@ -349,7 +367,8 @@ class TextileParser:
             elif not self.restricted and (
                 _RAW_HTML_BLOCK_RE.match(chunk) or _RAW_HTML_TAG_LINE_RE.match(chunk)
             ):
-                rendered_raw = ''.join(self.renderer.render(n) for n in self.parse_inline(chunk))
+                raw_nodes = self._parse_raw_html_block(chunk)
+                rendered_raw = ''.join(self.renderer.render(n) for n in raw_nodes)
                 append_nodes([RawHTMLNode(rendered_raw)])
 
             # 4. Auto-numbered note definitions (`note#label. text`), consumed silently
@@ -461,6 +480,22 @@ class TextileParser:
     def parse_inline(self, text: str) -> list[Node]:
         """Parse inline Textile formatting, links, images, and line breaks."""
         return self.inline_parser.parse(text)
+
+    def _parse_raw_html_block(self, chunk: str) -> list[Node]:
+        """Parse the inline markup of a raw HTML block line by line.
+
+        Matches php-textile: the author laid out the HTML, so a newline only becomes
+        ``<br />`` inside a raw ``<p>`` or heading element.
+        """
+        br_lines = _raw_html_br_lines(chunk)
+        nodes: list[Node] = []
+        for idx, line in enumerate(chunk.split('\n')):
+            if idx > 0:
+                if idx - 1 in br_lines:
+                    nodes.append(Element(tag='br'))
+                nodes.append(RawHTMLNode('\n'))
+            nodes.extend(self.parse_inline(line))
+        return nodes
 
     def _resolve_heading_tag(self, tag: str) -> str:
         level = min(int(tag[1]) + self.head_offset, 6)
