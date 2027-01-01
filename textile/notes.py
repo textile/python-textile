@@ -2,7 +2,15 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from textile.ast import Document, Element, Fragment, Node, TextNode
+from textile.ast import (
+    Document,
+    Element,
+    Fragment,
+    Node,
+    RawHTMLNode,
+    TextNode,
+    is_raw_inline_close_html,
+)
 from textile.attributes import parse_block_attributes
 from textile.regex_strings import cls_re_s, re, regex_snippets, syms_re_s
 
@@ -319,6 +327,35 @@ def resolve_notes_in_ast(
     return Document(children=final_children, separators=doc.separators)
 
 
+def _resolve_children(
+    children: list[Node],
+    registry: NoteRegistry,
+    *,
+    restricted: bool,
+) -> list[Node]:
+    new_children: list[Node] = []
+    prev_was_inline = False
+    for child in children:
+        if isinstance(child, TextNode):
+            new_children.extend(
+                _resolve_text_refs(
+                    child.text,
+                    registry,
+                    restricted=restricted,
+                    preceded_by_inline=prev_was_inline,
+                )
+            )
+            prev_was_inline = False
+        elif isinstance(child, Element):
+            new_children.append(_resolve_node_refs(child, registry, restricted=restricted))
+            prev_was_inline = child.tag != 'br'
+        else:
+            new_children.append(child)
+            assert isinstance(child, RawHTMLNode)
+            prev_was_inline = is_raw_inline_close_html(child.html)
+    return new_children
+
+
 def _resolve_node_refs(
     node: Node,
     registry: NoteRegistry,
@@ -327,50 +364,16 @@ def _resolve_node_refs(
 ) -> Node:
     match node:
         case Fragment(children=children):
-            new_children = []
-            prev_was_inline = False
-            for child in children:
-                if isinstance(child, TextNode):
-                    new_children.extend(
-                        _resolve_text_refs(
-                            child.text,
-                            registry,
-                            restricted=restricted,
-                            preceded_by_inline=prev_was_inline,
-                        )
-                    )
-                    prev_was_inline = False
-                elif isinstance(child, Element):
-                    new_children.append(_resolve_node_refs(child, registry, restricted=restricted))
-                    prev_was_inline = child.tag != 'br'
-                else:
-                    new_children.append(child)
-                    prev_was_inline = False
-            return Fragment(children=new_children)
+            return Fragment(children=_resolve_children(children, registry, restricted=restricted))
 
         case Element(tag=tag, attributes=attributes, children=children):
             if tag in SKIP_NOTE_TAGS:
                 return node
-            new_children: list[Node] = []
-            prev_was_inline = False
-            for child in children:
-                if isinstance(child, TextNode):
-                    new_children.extend(
-                        _resolve_text_refs(
-                            child.text,
-                            registry,
-                            restricted=restricted,
-                            preceded_by_inline=prev_was_inline,
-                        )
-                    )
-                    prev_was_inline = False
-                elif isinstance(child, Element):
-                    new_children.append(_resolve_node_refs(child, registry, restricted=restricted))
-                    prev_was_inline = child.tag != 'br'
-                else:
-                    new_children.append(child)
-                    prev_was_inline = False
-            return Element(tag=tag, attributes=dict(attributes), children=new_children)
+            return Element(
+                tag=tag,
+                attributes=dict(attributes),
+                children=_resolve_children(children, registry, restricted=restricted),
+            )
 
         case _:
             return node

@@ -1,6 +1,13 @@
 
 h1. Textile Changelog
 
+h2. Version 5.0.2
+* Bugfixes:
+** Stop adding @<br />@ after every line of a raw HTML block, inserting line breaks only inside raw @<p>@ and heading elements ("#106":https://github.com/textile/python-textile/pull/106)
+** Convert typographic glyphs (quotes, dashes, apostrophes) and resolve footnote/note references inside raw HTML blocks
+** Avoid duplicating @<br />@ when a line already ends with an explicit @<br>@ tag
+** Suppress @<br />@ insertion before lines that start with whitespace after a normal line
+
 h2. Version 5.0.1
 * Bugfixes:
 ** Parse inline Textile markup, glyphs, and footnote/note references in blocks starting with a leading space (without wrapping in @<p>@ or inserting @<br />@), while still passing indented raw HTML blocks through unchanged ("#104":https://github.com/textile/python-textile/pull/104)

@@ -5,6 +5,16 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 _STANDALONE_AMP_RE = re.compile(r'&(?!#?[xX]?(?:[0-9a-fA-F]+|\w{1,8});)')
+_RAW_INLINE_CLOSE_RE = re.compile(
+    r'</(?:a|abbr|acronym|b|bdi|bdo|big|cite|code|data|del|dfn|em|i|ins|kbd|mark|'
+    r'q|rp|rt|ruby|s|samp|small|span|strong|sub|sup|time|tt|u|var)>$',
+    flags=re.IGNORECASE,
+)
+
+
+def is_raw_inline_close_html(html: str) -> bool:
+    """Return True if *html* ends with a closing inline HTML tag."""
+    return bool(_RAW_INLINE_CLOSE_RE.search(html))
 
 HTMLType = Literal['xhtml', 'html5']
 
