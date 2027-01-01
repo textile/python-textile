@@ -12,6 +12,7 @@ from textile.ast import (
     TextNode,
     escape_text,
     escape_text_preserve_entities,
+    is_raw_inline_close_html,
 )
 from textile.regex_strings import pnct_re_s, re, regex_snippets
 
@@ -212,7 +213,8 @@ class GlyphTransformer:
                 prev_was_inline_elem = False
             else:
                 result.append(child)
-                prev_was_inline_elem = False
+                assert isinstance(child, RawHTMLNode)
+                prev_was_inline_elem = is_raw_inline_close_html(child.html)
 
         return result
 

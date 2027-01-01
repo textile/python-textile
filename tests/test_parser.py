@@ -168,6 +168,76 @@ def test_raw_html_block_breaks_lines_inside_paragraphs_and_headings():
     assert html5.parse('<div>\n<p>a\nb</p>\n</div>') == '<div>\n<p>a<br>\nb</p>\n</div>'
 
 
+def test_raw_html_block_glyphs_and_note_refs():
+    parser = TextileParser(link_prefix='r-')
+    assert parser.parse('<div>\n "quoted" -- it\'s\n</div>') == (
+        '<div>\n &#8220;quoted&#8221; &#8212; it&#8217;s\n</div>'
+    )
+    # HTML attributes on tags are left untouched
+    assert parser.parse('<div title="a -- b" data-x="it\'s">\n "quoted" -- it\'s\n</div>') == (
+        '<div title="a -- b" data-x="it\'s">\n &#8220;quoted&#8221; &#8212; it&#8217;s\n</div>'
+    )
+    # Footnote and auto-numbered note references inside raw HTML blocks are resolved
+    assert parser.parse('<div>\nSee[1]\n</div>\n\nfn1. Footnote') == (
+        '<div>\nSee<sup class="footnote" id="fnrevr-1"><a href="#fnr-1">1</a></sup>\n</div>\n\n'
+        '<p class="footnote" id="fnr-1"><sup>1</sup> Footnote</p>'
+    )
+    assert '</span>Endnote</li>' in parser.parse(
+        '<div>\nSee[#n]\n</div>\n\nnote#n. Endnote\n\nnotelist.'
+    )
+    # Inline closing HTML tags interact properly with trailing quotes, apostrophes, and footnotes
+    assert parser.parse(
+        '<div>\n<em>See</em>[1] "<em>quoted</em>" <em>Here</em>\'s\n</div>\n\nfn1. Note'
+    ) == (
+        '<div>\n<em>See</em><sup class="footnote" id="fnrevr-1"><a href="#fnr-1">1</a></sup> '
+        '&#8220;<em>quoted</em>&#8221; <em>Here</em>&#8217;s\n</div>\n\n'
+        '<p class="footnote" id="fnr-1"><sup>1</sup> Note</p>'
+    )
+    # Protected inline code, comments, and notextile remain untouched inside raw HTML blocks
+    assert parser.parse(
+        '<div>\n"quoted" <code>"code" -- [1]</code> <!-- "comment" -- -->\n</div>'
+    ) == '<div>\n&#8220;quoted&#8221; <code>&quot;code&quot; -- [1]</code> <!-- "comment" -- -->\n</div>'
+
+
+def test_explicit_br_at_end_of_line_not_duplicated():
+    parser = TextileParser()
+    assert parser.parse('a<br />\nb') == '<p>a<br />\nb</p>'
+    assert parser.parse('a<br>\nb') == '<p>a<br />\nb</p>'
+    assert parser.parse('a<br/>\nb') == '<p>a<br />\nb</p>'
+    assert parser.parse('a<BR  />\nb') == '<p>a<br />\nb</p>'
+    assert parser.parse('a<br />  \nb') == '<p>a<br />\nb</p>'
+    assert parser.parse('a<br />\n b') == '<p>a<br />\n b</p>'
+    assert parser.parse('a<br /><br />\nb') == '<p>a<br />\n<br />\nb</p>'
+    assert parser.parse('<p>a<br />\nb</p>') == '<p>a<br />\nb</p>'
+    assert parser.parse('<div>\n<p>a<br />\nb</p>\n</div>') == '<div>\n<p>a<br />\nb</p>\n</div>'
+    assert parser.parse('* item1<br />\nitem2') == '<ul>\n\t<li>item1<br />\nitem2</li>\n</ul>'
+    assert parser.parse('| cell1<br />\ncell2 |') == (
+        '<table>\n\t\t<tr>\n\t\t\t<td> cell1<br />\ncell2 </td>\n\t\t</tr>\n</table>'
+    )
+
+    html5 = TextileParser(html_type='html5')
+    assert html5.parse('a<br />\nb') == '<p>a<br>\nb</p>'
+
+    restricted = TextileParser(restricted=True)
+    assert restricted.parse('a<br />\nb') == '<p>a&lt;br /&gt;<br />\nb</p>'
+
+
+def test_leading_space_line_after_normal_line_gets_no_br():
+    parser = TextileParser()
+    assert parser.parse('line1\n line2') == '<p>line1\n line2</p>'
+    assert parser.parse('line1\n line2\nline3') == '<p>line1\n line2<br />\nline3</p>'
+    assert parser.parse('line1\n\tline2') == '<p>line1\n\tline2</p>'
+    assert parser.parse('<p>line1\n line2</p>') == '<p>line1\n line2</p>'
+    assert parser.parse('<div>\n<p>a\n b</p>\n</div>') == '<div>\n<p>a\n b</p>\n</div>'
+    assert parser.parse('* item1\n item2') == '<ul>\n\t<li>item1\n item2</li>\n</ul>'
+    assert parser.parse('| cell1\n cell2 |') == (
+        '<table>\n\t\t<tr>\n\t\t\t<td> cell1\n cell2 </td>\n\t\t</tr>\n</table>'
+    )
+    assert TextileParser(restricted=True).parse('line1\n line2') == '<p>line1\n line2</p>'
+    # Empty lines in inline parsing also do not produce a preceding <br />
+    assert ''.join(parser.renderer.render(n) for n in parser.parse_inline('a\n\nb')) == 'a\n<br />\nb'
+
+
 def test_parse_notextile_and_comments():
     unrestricted = TextileParser()
     assert unrestricted.parse('notextile. <div class="raw">ok</div>') == '<div class="raw">ok</div>'

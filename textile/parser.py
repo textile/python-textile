@@ -368,8 +368,7 @@ class TextileParser:
                 _RAW_HTML_BLOCK_RE.match(chunk) or _RAW_HTML_TAG_LINE_RE.match(chunk)
             ):
                 raw_nodes = self._parse_raw_html_block(chunk)
-                rendered_raw = ''.join(self.renderer.render(n) for n in raw_nodes)
-                append_nodes([RawHTMLNode(rendered_raw)])
+                append_nodes([Fragment(children=raw_nodes)])
 
             # 4. Auto-numbered note definitions (`note#label. text`), consumed silently
             elif not self.lite and (note_def := match_note_def(chunk)) is not None:
@@ -487,15 +486,7 @@ class TextileParser:
         Matches php-textile: the author laid out the HTML, so a newline only becomes
         ``<br />`` inside a raw ``<p>`` or heading element.
         """
-        br_lines = _raw_html_br_lines(chunk)
-        nodes: list[Node] = []
-        for idx, line in enumerate(chunk.split('\n')):
-            if idx > 0:
-                if idx - 1 in br_lines:
-                    nodes.append(Element(tag='br'))
-                nodes.append(RawHTMLNode('\n'))
-            nodes.extend(self.parse_inline(line))
-        return nodes
+        return self.inline_parser.parse(chunk, line_breaks=_raw_html_br_lines(chunk))
 
     def _resolve_heading_tag(self, tag: str) -> str:
         level = min(int(tag[1]) + self.head_offset, 6)

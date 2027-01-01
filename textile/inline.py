@@ -51,6 +51,32 @@ _PROTECTED_HTML_TAG_RE = re.compile(
     flags=re.DOTALL | re.IGNORECASE,
 )
 _RAW_HTML_TAG_RE = re.compile(r'</?[a-zA-Z][a-zA-Z0-9-]*(?:\s[^<>]*?)?/?>')
+_BR_TAG_RE = re.compile(r'^<br\s*/?>$', flags=re.IGNORECASE)
+
+
+def _maybe_append_br(nodes: list[Node], next_line: str) -> None:
+    """Append a ``<br>`` node before a newline unless suppressed.
+
+    Matches php-textile / 4.0.8: no ``<br>`` is inserted when *next_line* is empty
+    or starts with whitespace, or when the preceding line already ended with an
+    explicit ``<br>`` tag (ignoring trailing horizontal whitespace).
+    """
+    if not next_line or next_line[0].isspace():
+        return
+    if nodes and isinstance(nodes[-1], Element) and nodes[-1].tag == 'br':
+        return
+    if (
+        len(nodes) >= 3
+        and isinstance(nodes[-1], TextNode)
+        and not nodes[-1].text.strip(' \t')
+        and isinstance(nodes[-2], RawHTMLNode)
+        and nodes[-2].html == '\n'
+        and isinstance(nodes[-3], Element)
+        and nodes[-3].tag == 'br'
+    ):
+        del nodes[-2:]
+        return
+    nodes.append(Element(tag='br'))
 
 
 _IPV6_NETLOC_RE = re.compile(
@@ -189,17 +215,19 @@ class InlineParser:
         self.max_span_depth = max_span_depth
         self.url_refs: dict[str, str] = url_refs if url_refs is not None else {}
 
-    def parse(self, text: str, *, line_breaks: bool = True) -> list[Node]:
+    def parse(self, text: str, *, line_breaks: bool | set[int] = True) -> list[Node]:
         """Parse inline Textile markup across lines.
 
-        Single newlines become ``<br />`` unless ``line_breaks`` is false.
+        Single newlines become ``<br />`` unless ``line_breaks`` is false, or
+        only at the given 0-based line indexes when ``line_breaks`` is a set.
         """
         lines = text.split('\n')
         nodes: list[Node] = []
         for idx, line in enumerate(lines):
             if idx > 0:
-                if line_breaks:
-                    nodes.append(Element(tag='br'))
+                want_br = line_breaks if isinstance(line_breaks, bool) else (idx - 1 in line_breaks)
+                if want_br:
+                    _maybe_append_br(nodes, line)
                 nodes.append(RawHTMLNode('\n'))
             if line:
                 nodes.extend(self._parse_segment(line, depth=0))
@@ -268,11 +296,10 @@ class InlineParser:
                     flush()
                     raw_tag = raw_tag_match.group(0)
                     next_i = raw_tag_match.end()
-                    if raw_tag.lower() in ('<br>', '<br/>', '<br />'):
-                        br_out = '<br />' if self.html_type == 'xhtml' else '<br>'
+                    if _BR_TAG_RE.match(raw_tag):
+                        nodes.append(Element(tag='br'))
                         if next_i < n:
-                            br_out = f'{br_out}\n'
-                        nodes.append(RawHTMLNode(br_out))
+                            nodes.append(RawHTMLNode('\n'))
                     else:
                         nodes.append(RawHTMLNode(raw_tag))
                     i = next_i
