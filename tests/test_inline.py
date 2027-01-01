@@ -197,6 +197,20 @@ def test_images_and_linked_images():
     assert _render_inline('!(alt only)!') == '!(alt only)!'
 
 
+def test_exclamation_marks_in_prose_are_not_images():
+    # Two marks in one line do not turn the text between them into an image source
+    text = 'use !important here, and !important there'
+    assert _render_inline(text) == text
+    # A mark in prose does not stop a later image from being recognized
+    assert _render_inline('Attention ! See !pic.png(Alt text)!') == (
+        'Attention ! See <img alt="Alt text" src="pic.png" title="Alt text" />'
+    )
+    # One space before the alt text is allowed and is not part of the source
+    assert _render_inline('!pic.png (Alt text)!') == (
+        '<img alt="Alt text" src="pic.png" title="Alt text" />'
+    )
+
+
 def test_url_reference_definitions_via_parser():
     parser = TextileParser()
     text = (

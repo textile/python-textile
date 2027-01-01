@@ -390,7 +390,8 @@ class InlineParser:
                     nodes.append(node)
                     i = next_i
                     continue
-                dead.add(('image', False))
+                if text.find('!', i + 1) == -1:
+                    dead.add(('image', False))
 
             # 6. Unbracketed inline spans (*strong*, _em_, ??cite??, etc.)
             if depth < self.max_span_depth and self._is_open_boundary(text, i):
@@ -534,7 +535,11 @@ class InlineParser:
         if raw_body.endswith(')') and '(' in raw_body[1:]:
             open_paren = raw_body.rfind('(')
             alt = raw_body[open_paren + 1 : -1]
-            src = raw_body[:open_paren]
+            src = raw_body[:open_paren].rstrip()
+
+        # A source never contains whitespace, so `!` in prose does not start an image
+        if any(ch.isspace() for ch in src):
+            return None
 
         src = self.url_refs.get(src, src)
         if not is_safe_url(src, restricted=self.restricted):
